@@ -95,14 +95,14 @@ repository with its own build, install and deploy guides.
 
 ## Check that it works
 
-ScriptHook VI writes `shvi.log` in its `shvi` folder (`Larp\bin\shvi\shvi.log`, `<mods>\shvi\shvi.log` or
+ScriptHook VI writes `shvi.log` in its `shvi` folder (`<mods>\shvi\shvi.log`, for larp `Larp\mods\shvi\shvi.log`, or
 `<game>\shvi\shvi.log`). A good start logs the start kind (`(runner start)`, `(mods-folder start)` or
 `(hosted start)`), the
 scan report, the DXGI hooks and one line per plugin. If the menu does not open:
 
 | Log says | Fix |
 |---|---|
-| no `shvi.log` at all | The core was not loaded: check where you copied the files (step A.1 or B.2), or `VICTORY_LOAD_DLLS` |
+| no `shvi.log` at all | The core was not loaded: check where you copied the files ([mods folder](#under-larp-vodka-an-unpatched-victory-a-victory-fork-or-darner) or `VICTORY_LOAD_DLLS`). Under larp on Linux/Proton, use the mods folder: Proton never loads the runner zip's `xinput1_4.dll` |
 | `required signatures missing … staying inert` | Your game build is not 1.0.2.1 |
 | `title not found … staying inert` | The layer did not map the game where the core looks for it: open an issue with the log |
 | `online guard LATCHED: …` | The game left story mode or an anti-cheat client loaded. Restart the game in story mode, offline |
@@ -135,7 +135,7 @@ Put the plugin's `.asi` in `shvi\plugins\` and restart (or turn on hot reload).
 
 ### Uninstall
 
-Delete `ScriptHookVI.dll` (or `dinput8.dll` / `xinput1_4.dll`) and the `shvi` folder.
+Delete `ScriptHookVI.dll` (or `dinput8.dll` / `xinput1_4.dll`) and the `shvi` folder, or run `shvi uninstall`.
 
 ## Purpose and rules
 
@@ -419,11 +419,16 @@ You need your own legal copy of the Xbox build. You also need a build of the lay
 the script inventory and the plugin results. The layer's own README warnings apply: it runs your copy of
 the game and can hang the GPU.
 
-### Under an unpatched VIctory, VIctory fork or darner
+### Under larp, VODKA, an unpatched VIctory, a VIctory fork or darner
 
-No host patch needed. These layers load every DLL in their mods folder: `%LOCALAPPDATA%\victory\mods` for
-VIctory and its forks, `%DARNER_HOME%\mods` (else `%LOCALAPPDATA%\darner\mods`) for darner. For larp, see
-[larp](#a-larp-larpcity): it has no mods folder.
+No host patch needed. These layers load every DLL in their mods folder: `Larp\mods` (beside the `bin` folder
+that holds `larp.exe`) for larp, on Windows and under Linux/Proton, the `mods` folder beside `vodka.exe` for VODKA,
+`%LOCALAPPDATA%\victory\mods` for VIctory and its forks, `%DARNER_HOME%\mods` (else `%LOCALAPPDATA%\darner\mods`)
+for darner.
+
+For larp this replaces the runner zip (`Larp\bin\xinput1_4.dll` and `Larp\bin\shvi\`), which larp loads only
+on Windows: Proton loads its own `xinput1_4.dll`, so there the runner zip never starts. Delete those two before
+you use the mods folder, or the engine starts twice. `shvi install --layer larp` does both.
 
 1. Download `scripthook-vi-<version>-mods-folder.zip` ([Install](#install)), or build and install
    ScriptHook VI (above): `dist\mods\` holds this layout.

@@ -6,27 +6,24 @@ Full guide: https://github.com/modpapi/scripthook-vi#install
 
 Which zip?
 ----------
-  scripthook-vi-@VERSION@-runner.zip        GTA VI Xbox exe 1.0.2.1 under larp (LarpCity).
-  scripthook-vi-@VERSION@-mods-folder.zip   GTA VI Xbox exe 1.0.2.1 under an unpatched VIctory,
-                                            a VIctory fork (cool_fox, ...) or darner.
+  scripthook-vi-@VERSION@-mods-folder.zip   GTA VI Xbox exe 1.0.2.1 under larp (LarpCity, Windows and
+                                            Linux), VODKA, an unpatched VIctory, a VIctory fork
+                                            (cool_fox, ...) or darner.
+  scripthook-vi-@VERSION@-runner.zip        Older way for larp on Windows (an xinput1_4.dll proxy).
+                                            It does not start under Linux/Proton: use the mods folder.
   scripthook-vi-@VERSION@-game-folder.zip   Under a VIctory build with hosts/victory/load_host_dlls.patch
                                             (VICTORY_LOAD_DLLS), and the future PC build.
   PS5: see https://github.com/modpapi/scripthook-vi-ps5 (released separately).
 
-larp (LarpCity)
----------------
-1. Copy everything INSIDE the zip's runner\ folder into Larp\bin\, beside larp.exe. You get:
-     Larp\bin\xinput1_4.dll
-     Larp\bin\shvi\ScriptHookVI.dll
-     Larp\bin\shvi\shvi_crash.exe
-     Larp\bin\shvi\natives\1794606036.json
-     Larp\bin\shvi\plugins\trainer.asi, menu_demo.asi, hello_engine.asi
-2. Start the game with series-x.cmd or series-s.cmd as usual. Press F4 for the trainer.
-3. Check Larp\bin\shvi\shvi.log. Its first line ends in "(runner start)".
+Mods folder (larp, VODKA, VIctory and darner)
+---------------------------------------------
+larp loads every DLL in its mods folder itself, on Windows and under Linux/Proton alike. Use this
+zip for larp: Proton loads its own xinput1_4.dll in place of the runner zip's, so the runner zip
+never starts there (no shvi.log at all).
 
-Mods folder (VIctory and darner)
---------------------------------
 1. Open the layer's mods folder (create it if it is missing):
+     larp                Larp\mods   (beside the bin folder that holds larp.exe)
+     VODKA               the mods folder beside vodka.exe
      VIctory and forks   %LOCALAPPDATA%\victory\mods
      darner              %DARNER_HOME%\mods   (else %LOCALAPPDATA%\darner\mods)
 2. Copy everything INSIDE the zip's mods\ folder there. You get:
@@ -34,8 +31,11 @@ Mods folder (VIctory and darner)
      <mods>\shvi\shvi_crash.exe
      <mods>\shvi\natives\1794606036.json
      <mods>\shvi\plugins\trainer.asi, menu_demo.asi, hello_engine.asi
-3. Start the game under the layer as usual. Press F4 for the trainer.
+3. Start the game under the layer as usual (larp: series-x.cmd / series-s.cmd, or linux/run.sh).
+   Press F4 for the trainer.
 4. Check <mods>\shvi\shvi.log. It should show "(mods-folder start)".
+5. Moving from the runner zip under larp? Delete Larp\bin\xinput1_4.dll and Larp\bin\shvi\ first
+   (move your own plugins and scripts to Larp\mods\shvi\): with both, the engine starts twice.
 
 Game folder (patched VIctory)
 -----------------------------

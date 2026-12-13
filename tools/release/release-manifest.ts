@@ -83,8 +83,10 @@ const define = (file: string, name: string) => {
 
 // Which player zip serves which install layer of the shvi CLI (larp, mods, game, pc).
 const PACKAGES: Record<string, { asset: (v: string) => string; layers?: string[] }> = {
-  runner: { asset: (v) => `scripthook-vi-${v}-runner.zip`, layers: ["larp"] },
-  mods: { asset: (v) => `scripthook-vi-${v}-mods-folder.zip`, layers: ["mods"] },
+  // larp loads every DLL in its mods folder, on Windows and under Proton (where the runner zip's xinput1_4.dll
+  // proxy is never loaded), so the larp layer takes the mods-folder zip. The runner zip stays for older installs.
+  runner: { asset: (v) => `scripthook-vi-${v}-runner.zip` },
+  mods: { asset: (v) => `scripthook-vi-${v}-mods-folder.zip`, layers: ["mods", "larp"] },
   game: { asset: (v) => `scripthook-vi-${v}-game-folder.zip`, layers: ["game", "pc"] },
   sdk: { asset: (v) => `shvi-sdk-${v}.tar.gz` },
   "sdk-zip": { asset: (v) => `shvi-sdk-${v}.zip` },
