@@ -406,6 +406,87 @@ void TestMenuBuilds() {
     CHECK(fx.t.Find("player.god")->on && Count("SET_ENTITY_INVINCIBLE") == 1);
 }
 
+// The host shows a picture of the vehicle under the cursor: the Model row, or a row of "Vehicles by name".
+void TestPreviewModel() {
+    Fixture fx;
+    fx.t.SetModelList({"sultan", "banshee"});
+    shvi::ui::Menu menu("VI TRAINER");
+    fx.t.BuildMenu(menu);
+    menu.SetOpen(true);
+    auto select = [&menu](const std::string& label) {  // moves the cursor to a row of the current page
+        for (std::size_t i = 0; i < menu.Current().Items().size(); ++i) {
+            if (menu.Current().Items()[static_cast<std::size_t>(menu.Cursor())].label == label) return true;
+            menu.Handle(shvi::ui::Action::Down);
+        }
+        return false;
+    };
+    CHECK(fx.t.PreviewModel(menu) == 0);
+    CHECK(select("Spawn"));
+    menu.Handle(shvi::ui::Action::Select);
+    CHECK(select(fx.t.Find("spawn.model")->label));
+    CHECK(fx.t.PreviewModel(menu) == trainer::ModelKeyOf("sultan"));
+    menu.Handle(shvi::ui::Action::Right);
+    CHECK(fx.t.PreviewModel(menu) == trainer::ModelKeyOf("banshee"));
+    CHECK(select("Vehicles by name"));
+    CHECK(fx.t.PreviewModel(menu) == 0);
+    menu.Handle(shvi::ui::Action::Select);  // the classes
+    menu.Handle(shvi::ui::Action::Select);  // the vehicles of the first class
+    const trainer::ModelKey first = fx.t.PreviewModel(menu);
+    CHECK(first != 0 && !fx.t.Names().Name(first).empty());
+    menu.SetOpen(false);
+    CHECK(fx.t.PreviewModel(menu) == 0);
+}
+
+// "CLASS - Name  0xKEY" lines group the model list: the class row filters it and the names drop the prefix.
+void TestVehicleClassFilter() {
+    Fixture fx;
+    fx.t.SetModelList({"SEDAN - Sultan  0x1111111111111111", "BOAT - Dinghy  0x2222222222222222",
+                       "SEDAN - Emperor  0x3333333333333333", "0x1234ABCD"});
+    trainer::Feature* cls = fx.t.Find("spawn.class");
+    const trainer::Feature* model = fx.t.Find("spawn.model");
+    CHECK((cls->options == std::vector<std::string>{"All", "SEDAN", "BOAT"}));
+    CHECK((model->options == std::vector<std::string>{"Sultan", "Dinghy", "Emperor", "0x1234ABCD"}));
+    fx.t.menuDirty = false;
+    cls->i = 1;
+    CHECK(fx.t.Activate("spawn.class") && fx.t.menuDirty);
+    CHECK((model->options == std::vector<std::string>{"Sultan", "Emperor"}));
+    cls->i = 0;
+    fx.t.Activate("spawn.class");
+    CHECK(model->options.size() == 4);
+
+    // The class row works with no player ped (loading, cutscene): it only filters the list.
+    g_results[H("PLAYER_PED_ID")] = {0, 0};
+    fx.Frame();
+    cls->i = 2;  // BOAT
+    CHECK(fx.t.Activate("spawn.class"));
+    CHECK((model->options == std::vector<std::string>{"Dinghy"}));
+    g_results[H("PLAYER_PED_ID")] = {kPed.lo, kPed.hi};
+    fx.Frame();
+
+    // "Add nearby vehicle models" while BOAT is selected: a listed SEDAN is not listed again, and a new
+    // model of another class goes under its own class, which the class row gains.
+    g_vehicles = {{1, 1}};
+    g_results[H("GET_ENTITY_MODEL")] = {0x1111111111111111ull};
+    g_log.clear();
+    fx.t.Activate("spawn.collectvehicles");
+    CHECK(!g_log.empty() && g_log.back().find("0 new") != std::string::npos);
+    CHECK((model->options == std::vector<std::string>{"Dinghy"}));
+    const trainer::ModelKey carbonrs = trainer::ModelKeyOf("carbonrs");  // a Motorcycle
+    g_results[H("GET_ENTITY_MODEL")] = {carbonrs};
+    fx.t.Activate("spawn.collectvehicles");
+    CHECK((model->options == std::vector<std::string>{"Dinghy"}));
+    CHECK((cls->options == std::vector<std::string>{"All", "SEDAN", "BOAT", "Motorcycle"}));
+    cls->i = 0;
+    fx.t.Activate("spawn.class");
+    CHECK(model->options.size() == 5);
+
+    // "CLASS - name" without a key is the model after the prefix, not one named after the class.
+    fx.t.SetModelList({"Motorcycle - carbonrs"});
+    g_log.clear();
+    fx.t.Activate("spawn.collectvehicles");
+    CHECK(!g_log.empty() && g_log.back().find("0 new") != std::string::npos);
+}
+
 void TestSetWantedAndVitals() {
     Fixture fx;
     fx.t.Find("player.setwanted")->i = 3;
@@ -854,6 +935,8 @@ int main() {
     TestAsyncFeaturesAreBlocked();
     TestPatchEquivalents();
     TestModelNames();
+    TestPreviewModel();
+    TestVehicleClassFilter();
     TestSpawnByJoaat();
     TestSpawnThroughScriptWrappers();
     TestVehicleSpawnUsesScriptAndPinOnly();
