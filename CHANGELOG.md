@@ -4,6 +4,22 @@ Every release has a `## [x.y.z]` section here. From 0.1.0 on, release-please wri
 PR titles merged since the last release (see `docs/VERSIONING.md`), and the release workflow publishes
 the section as the release notes. Don't edit this file by hand.
 
+## [0.6.0](https://github.com/modpapi/scripthook-vi/compare/v0.5.0...v0.6.0) (2026-12-13)
+
+
+### Features
+
+* **nativedb:** name the Bink movie, sprite and map-entity natives ([#49](https://github.com/modpapi/scripthook-vi/issues/49)) ([cee9d10](https://github.com/modpapi/scripthook-vi/commit/cee9d102d7d028b961499b35b1da25593434e69c))
+* vehicle pictures in the spawn menu and a vehicle class filter ([#40](https://github.com/modpapi/scripthook-vi/issues/40)) ([28aa5ee](https://github.com/modpapi/scripthook-vi/commit/28aa5eee8a33608d655a613ead81a43b48f8e4d4))
+
+
+### Fixes
+
+* **dotnet:** limit native return copies to four slots ([#42](https://github.com/modpapi/scripthook-vi/issues/42)) ([ecefa01](https://github.com/modpapi/scripthook-vi/commit/ecefa018d3b45feb531a27cc29191ddc11914694))
+* **dotnet:** pass the detour when hooking game code ([#53](https://github.com/modpapi/scripthook-vi/issues/53)) ([c0bf0ad](https://github.com/modpapi/scripthook-vi/commit/c0bf0ad5348402c26bf9d97cf774b852a365d497))
+* **dotnet:** preserve native calls when resolving model hashes ([#43](https://github.com/modpapi/scripthook-vi/issues/43)) ([a588eb4](https://github.com/modpapi/scripthook-vi/commit/a588eb4527c93b425086f75b8501416941ae1329))
+* **gta6:** check the skipped range for native task pages ([#45](https://github.com/modpapi/scripthook-vi/issues/45)) ([b6c0b8a](https://github.com/modpapi/scripthook-vi/commit/b6c0b8a39e6563ab95da5e33112b93f6906311f7))
+
 ## [0.5.0](https://github.com/modpapi/scripthook-vi/compare/v0.4.0...v0.5.0) (2026-12-12)
 
 
