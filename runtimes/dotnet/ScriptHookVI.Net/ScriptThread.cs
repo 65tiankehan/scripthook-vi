@@ -231,7 +231,11 @@ internal sealed unsafe class ScriptThread
 
     public (nint original, int status) GameHook(nint target, nint detour)
     {
-        Simple(Op.GameHook, (ulong)target, (ulong)detour);
+        Request->Op = (int)Op.GameHook;
+        Request->N = 2;
+        Request->Data[0] = (ulong)target;
+        Request->Data[1] = (ulong)detour;
+        Post();
         return ((nint)Request->Ret[0], (int)(long)Request->Ret[1]);
     }
 
