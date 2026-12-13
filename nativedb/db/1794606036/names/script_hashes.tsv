@@ -1873,7 +1873,7 @@ i32	3515D119	sb_30_pier_e_gate_closed	5	1	1	-	script
 i32	3526ED1C	delete	2	1	1	-	code_ps5,code_xbox,script
 i32	352AEC78	collectiblecardsdelightsfperlareg	1	1	1	-	script
 i32	353853F2	compounds/criminalindustrialweedgrow/exteriorguard7	1	1	1	-	script
-i32	3538AC8C	design_content_exclusive/clb_evi_file	2	1	1	_0xB996FBF1B9CC5802,_0xCACA84DF879BF2D4	script
+i32	3538AC8C	design_content_exclusive/clb_evi_file	2	1	1	_0xB996FBF1B9CC5802,GET_BINK_MOVIE_TIME	script
 i32	35398788	sb_40_valet_parking_attendant_1	1	1	1	-	script
 i32	353ED6F2	fronts/finalchapterbikerbar/stageplatformgangmember1	1	1	1	SET_PED_CONFIG_FLAG,_0x71D00491649F6893	script
 i32	355275A6	com_deal_intr_mcs1_meet	1	1	1	_0x6E60C14FB1196778	script
@@ -1910,7 +1910,7 @@ i32	361CD87E	bk_04_penthouse_guard_security_room_1	5	1	1	VI_GET_PERSISTENT_CHARA
 i32	361E4916	robbergetvehicle_dock_responsearea	1	1	1	-	script
 i32	3627B478	discoverable_name_crocodile_american	4	1	1	-	script,text
 i32	362C337E	weaponspec_pistol_military_default	52	21	1	HAS_PED_GOT_WEAPON,PLAYER_PED_ID,VI_GET_SCRIPT_ENTITY_BY_NAME,_QUEUE_SAVEGAME_OPERATION	script,text
-i32	362DDF1F	design_content_exclusive/clb_evi_vid_02	3	1	1	_0xB996FBF1B9CC5802,_0xCACA84DF879BF2D4	script
+i32	362DDF1F	design_content_exclusive/clb_evi_vid_02	3	1	1	_0xB996FBF1B9CC5802,GET_BINK_MOVIE_TIME	script
 i32	362E5B2F	completed	48	8	1	STAT_ID_GET_BOOL,STAT_ID_SET_BOOL,_0xE16D7CEF323886E4,GET_ENTITY_COORDS	code_ps5,code_xbox,script
 i32	3641A7B1	slottype	1	1	1	-	script
 i32	364AF829	cover	6	2	1	IS_PED_ON_SPECIFIC_VEHICLE,PLAYER_PED_ID,VI_GET_SCRIPT_VEHICLE_BY_NAME	code_ps5,code_xbox,script
@@ -3601,7 +3601,7 @@ i32	644A2F68	unlock_story000_drone_racing_payment_moreau_paid	3	2	1	-	script
 i32	644AFCBE	sold	42	5	1	-	code_ps5,code_xbox,script
 i32	64572C77	weaponkit_pistol_fiftycal_character_gil_01	1	1	1	-	script,text
 i32	645A1B58	weedcannon	2	1	1	-	script
-i32	6463BB8A	design_content_exclusive/clb_evi_vid_01	3	1	1	_0xB996FBF1B9CC5802,_0xCACA84DF879BF2D4	script
+i32	6463BB8A	design_content_exclusive/clb_evi_vid_01	3	1	1	_0xB996FBF1B9CC5802,GET_BINK_MOVIE_TIME	script
 i32	6464101C	heatcleared	1	1	1	_STAT_ID_INCREMENT_INT	script
 i32	646884DA	coa_ship_int	3	1	1	-	script
 i32	646A68FC	rodgersalienrange	9	4	1	-	script
@@ -6581,7 +6581,7 @@ i32	B52DA198	mny_escrt_escalator	4	2	1	-	script
 i32	B52FE816	lefthand	3	2	1	_0x51ABEE187023A594	script
 i32	B531A275	sn_29_payday_loans_clerk_2	2	1	1	_0x22C463A247D0F0B6,_0x42C4796C12979D28	script
 i32	B53BA1CF	discoverable_name_tuna_yellowfin	3	1	1	-	script,text
-i32	B53D5D40	design_content_exclusive/clb_evi_vid_03	3	1	1	_0xB996FBF1B9CC5802,_0xCACA84DF879BF2D4	script
+i32	B53D5D40	design_content_exclusive/clb_evi_vid_03	3	1	1	_0xB996FBF1B9CC5802,GET_BINK_MOVIE_TIME	script
 i32	B53E80C7	com_sfh_mvfnau	1	1	1	-	script
 i32	B545219C	cti_pil_rd_shau	7	1	1	_0x812D762A67DFAAF8	script
 i32	B54A6D61	pink	5	1	1	-	script
@@ -6795,7 +6795,7 @@ i32	BA8B3109	river	1	1	1	-	script
 i32	BA8C6FC9	script_parununtilvisiblethenpawalk	2	2	1	_SET_PED_COMBAT_STYLE	script
 i32	BA8E733D	bone_lf_wish_low	2	1	1	_0x7640533B8ABF1655	script
 i32	BA9F2361	scripted@complex_character_strands@csc_srs_meet@outro_establisher@outro_establisher	1	1	1	-	script
-i32	BAA4AA91	tv/show_trn_htl_p1	1	1	1	_0x0435B9DE747F9CE2,_0xB996FBF1B9CC5802,_0xCACA84DF879BF2D4	script
+i32	BAA4AA91	tv/show_trn_htl_p1	1	1	1	VI_GET_BINK_MOVIE_STATE,_0xB996FBF1B9CC5802,GET_BINK_MOVIE_TIME	script
 i32	BAA74142	bil_confrau	5	1	1	PLAYER_PED_ID,VI_GET_PERSCHAR_CHARACTER_HASH,_GET_PERSCHAR_INDEX_FROM_PED_INDEX	script
 i32	BAAB6434	boot_flow	2	1	1	-	script
 i32	BAB0B0D6	compounds/kingfishersbreedingcamp/gangmember_2	2	1	1	SET_BLOCKING_OF_NON_TEMPORARY_EVENTS,VI_GET_SCRIPT_ENTITY_BY_NAME,_0x71D00491649F6893	script
@@ -8525,7 +8525,7 @@ i32	E9816D77	ban_final	22	4	1	_0x0AEFBBF666EBA88C,_0x3E87DBFD88373C07,_0x7191C01
 i32	E98A6E28	bil_preci_mcs8_call_lawyer	1	1	1	-	script
 i32	E991E78D	introairboat	1	1	1	-	script
 i32	E99DA883	exitmap	1	1	1	-	script
-i32	E9A0F32A	design_content_exclusive/csc_mlm_wrhs_bnk2_blcny	1	1	1	_0x41A3B779106F0024	script
+i32	E9A0F32A	design_content_exclusive/csc_mlm_wrhs_bnk2_blcny	1	1	1	SET_BINK_MOVIE	script
 i32	E9B927D7	compounds/criminalvehiclechopshop/chop_shop_guard_2	1	1	1	GET_BEST_PED_WEAPON,_0xF7B925104D03C73F	script
 i32	E9BE0D27	to_information_expanded	1	1	1	-	script
 i32	E9BFF8C2	exit_front	6	2	1	-	script
@@ -10164,7 +10164,7 @@ u64	77EA6A0C3201AA98	prop_am_pool_ball_12a	4	1	1	SET_MODEL_AS_NO_LONGER_NEEDED	s
 u64	77FDEA91A436DA94	prop_am_scrap_parts_carbatpallet_01a	1	1	1	-	script
 u64	7803D4FDF8E45F98	prop_am_dumbbell_01e	2	2	1	GET_ENTITY_COORDS,PLAYER_PED_ID,VI_GET_SCRIPT_INDEX_BY_NAME	script
 u64	780A42E718B45427	le_cellerica_multi_level_marketing_07	1	1	1	_0x3FB8B0D662E10230	script
-u64	78345A3D9B3D6D90	prop_am_projector_01b	5	1	1	_0x8355B9036B837360	script
+u64	78345A3D9B3D6D90	prop_am_projector_01b	5	1	1	VI_SET_MODEL_BINK_MOVIE	script
 u64	784F817ED52A609C	veh_management_icon_rename	1	1	1	-	script
 u64	785067786233950A	crm_squirrel_grayeastern_m_00	1	1	1	-	script,toc
 u64	7859CDC26928CE2D	caddy	5	5	1	IS_VEHICLE_MODEL,_0x1A15286F2D390FFA	keys_vehicle,script
@@ -10863,7 +10863,7 @@ u64	E08AD6F1C16DE187	mint_bk04_elevator_door_01c	1	1	1	-	script
 u64	E0A9B75712A49F24	prop_am_read_magazine_cubby_hole_01a	2	1	1	_0xB8F41C8FCC445A9F	script
 u64	E0E6E7D0CCF3392B	prop_am_rob_safe_medium_keylock_01a	5	2	1	PIN_CLOSEST_MAP_ENTITY	script
 u64	E0E74980BEB45423	devanity	11	5	1	-	keys_vehicle,script
-u64	E0E79A942FE47901	prop_am_excon_outdoor_movie_screen_01a	5	1	1	_0x8355B9036B837360,_0xB89B3E498232E254,_0xB385BE27CFC70B7A	script
+u64	E0E79A942FE47901	prop_am_excon_outdoor_movie_screen_01a	5	1	1	VI_SET_MODEL_BINK_MOVIE,_0xB89B3E498232E254,VI_SET_ENTITY_BINK_MOVIE	script
 u64	E10EC77986103679	cavalcade3	12	2	1	-	keys_vehicle,script
 u64	E111C7B3274C97B1	prop_am_orn_crystal_02b	3	1	1	-	script
 u64	E1548070616D0EAA	bfinjection4	14	4	1	GET_ENTITY_MODEL,PLAYER_PED_ID	keys_vehicle,script

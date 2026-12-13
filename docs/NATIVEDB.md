@@ -12,8 +12,8 @@ loader bound the full table in the running game. A first set of natives was then
 |---|---|
 | Natives | 6,829 (all handlers in the exe; 6,800 are called by the shipped scripts) |
 | With hash, RVA, cell counts, typed parameters and return type | 6,829 |
-| With a name | 2,260 (2,081 ours, 147 from the scout catalog, 32 from vi-natives: section 4) |
-| Unnamed, with a ranked candidate name | 2,712 |
+| With a name | 2,277 (2,098 ours, 147 from the scout catalog, 32 from vi-natives: section 4) |
+| Unnamed, with a ranked candidate name | 2,708 |
 
 ## 1. Files
 
@@ -135,12 +135,12 @@ ordering.
 | `verified-high`, `-medium`, `-descriptive`, `-deny` | 62 | Behaviour-checked by hand in IDA: the entries of `crossmap/gta6_xbox_1.0.2.1.json` plus those accepted in `analysis/nativedb/reviews.json` |
 | `corroborated` | 1,165 | A guide name whose sort key is in layout order with its neighbours |
 | `inferred-high` | 41 | No guide name. The only candidate that fits the bracket and the signature, by a wide margin |
-| `inferred-medium` | 211 | As above with a smaller margin, or a reviewed name whose behaviour is only partly read |
+| `inferred-medium` | 228 | As above with a smaller margin, or a reviewed name whose behaviour is only partly read |
 | `guide` | 550 | A guide name with a community-invented spelling (leading `_`): it has no sort key, so the layout can't check it |
 | `scout-high` | 147 | No name of ours. The descriptive name the scout catalog gives it with its own confidence `high`, written with a leading `_`. Cell counts agree with ours; we have not read the code |
 | `vi-natives` | 32 | No name of ours. The name the vi-natives catalog gives it, where its page there gives evidence for the name. Cell counts agree with ours; we have not read the code |
 | `guide-order-conflict` | 52 | A guide name that sorts outside its neighbours: the name is wrong, or the function is named differently |
-| `unnamed` | 4,569 | `_0x<hash>` |
+| `unnamed` | 4,552 | `_0x<hash>` |
 
 The guide is the third-party decompiled script dump. We never take it on its word. A guide name is
 `corroborated` only when the layout agrees. The two classes that the layout cannot confirm carry that
@@ -268,6 +268,73 @@ so the names say what the code was read to do, not what was seen.
 - **Not from the pipeline.** Like the vi-natives names, these were applied to the generated files by hand.
   Both are in `reviews.json` as `accept` entries, so a `build_db.py` run keeps them.
 
+#### The Bink movie natives
+
+Nine natives got the name of the Bink movie command they match (`inferred-medium`). Eight are GTA V names.
+`PAUSE_BINK_MOVIE` is ours by analogy, because GTA V's registration list has no such command. They are in `GRAPHICS`
+next to `DRAW_BINK_MOVIE` (`0xC55C0C33D58CEC75`), which the pipeline had named. Nothing was run on Xbox hardware
+or in the game. The names come from static analysis of xbox-1.0.2.1, so treat them as leads to check.
+
+| Native id | Handler RVA | Signature |
+|---|---|---|
+| `0x41A3B779106F0024` | 0x3C12810 | `int SET_BINK_MOVIE(int nameHash, BOOL p1, BOOL p2, int p3, BOOL p4, float startTime)` |
+| `0xA5016779EEC949E3` | 0x3C0FCD0 | `void PLAY_BINK_MOVIE(int binkMovie)` |
+| `0xC8E7BC3D89BC19D4` | 0x3C0FA20 | `void PAUSE_BINK_MOVIE(int binkMovie)` |
+| `0x2A7CF556B27DD496` | 0x3C173C0 | `void STOP_BINK_MOVIE(int binkMovie)` |
+| `0x1F33DC2C833FD48B` | 0x3C10830 | `void RELEASE_BINK_MOVIE(int binkMovie)` |
+| `0x1EB7555E83290BD6` | 0x3C128E0 | `void SET_BINK_MOVIE_VOLUME(int binkMovie, float volume)` |
+| `0x68E60CFD8037E898` | 0x3C12890 | `void SET_BINK_MOVIE_TIME(int binkMovie, float time)` |
+| `0xCACA84DF879BF2D4` | 0x3C08D90 | `float GET_BINK_MOVIE_TIME(int binkMovie)` |
+| `0x48A2E72C85A0662A` | 0x3C05A40 | `void ATTACH_BINK_AUDIO_TO_ENTITY(int binkMovie, Entity entity, int p2)` |
+
+- **The movie id.** Each handler converts its movie id with the function at RVA 0xDC57F0, the one
+  `DRAW_BINK_MOVIE` uses. `SET_BINK_MOVIE` returns that id, or -1 on failure.
+- **The scripts.** The script program 0x08D17348 calls them in the order open (`SET_BINK_MOVIE`), play, draw each
+  frame, then volume 0, stop, release.
+- **The layout.** Each handler lies where its name sorts (the bracket of each is in `coverage.md`). `PLAY_`,
+  `RELEASE_` and `GET_BINK_MOVIE_TIME` were already the pipeline's ranked candidates for their handlers. The three
+  `SET_` handlers lie together in the order `SET_BINK_MOVIE`, `SET_BINK_MOVIE_TIME`, `SET_BINK_MOVIE_VOLUME`. By the
+  prefix rule above `SET_BINK_MOVIE` would come last of the three, so its name rests on its signature (six cells
+  in, the id out) and its place in the script sequence, not on its position among the three.
+- **Parameters.** The types and cell counts are the ones read from the exe. Only the names are new, and `p1` to
+  `p4` of `SET_BINK_MOVIE` and `p2` of `ATTACH_BINK_AUDIO_TO_ENTITY` are not understood.
+- **Not from the pipeline.** Like the UI binding names, these were applied to the generated files by hand, and
+  all nine are in `reviews.json` as `accept` entries with the namespace `GRAPHICS`.
+
+#### More Bink movie, sprite and map-entity natives
+
+Eight more natives got a `VI_` name of ours (`inferred-medium`), found while reading how the scripts play a movie
+on a prop. None is a reference name. Nothing was run on Xbox hardware or in the game. The names come from
+static analysis of xbox-1.0.2.1.
+
+| Native id | Handler RVA | Signature |
+|---|---|---|
+| `0x0435B9DE747F9CE2` | 0x3C08CD0 | `int VI_GET_BINK_MOVIE_STATE(int binkMovie)` |
+| `0x9260B80BE1CB2C3A` | 0x3C05AC0 | `void VI_ATTACH_BINK_MOVIE_TO_ENTITY(int binkMovie, Entity entity)` |
+| `0xB385BE27CFC70B7A` | 0x3C17E40 | `BOOL VI_SET_ENTITY_BINK_MOVIE(Entity entity, int p1, int binkMovie)` |
+| `0x8355B9036B837360` | 0x3C17F30 | `BOOL VI_SET_MODEL_BINK_MOVIE(Any model, int p1, int binkMovie)` |
+| `0xE309B60C1D5C5EFE` | 0x3C17ED0 | `BOOL VI_SET_MAP_ENTITY_BINK_MOVIE(int pinnedEntity, int p1, int binkMovie)` |
+| `0x9F47B86CD5A28148` | 0x3C07B10 | `void VI_DRAW_SPRITE_BY_KEY(Any textureKey, int textureName, float x, float y, float width, float height, float rotation, int r, int g, int b, int a, float u0, float v0, float u1, float v1)` |
+| `0x8D4DB9B0A2CE7065` | 0x3C07D40 | `void VI_DRAW_SPRITE_WITH_UV(Any textureDict, Any textureName, float x, float y, float width, float height, float rotation, int r, int g, int b, int a, float u0, float v0, float u1, float v1)` |
+| `0x3980B5AE465105CB` | 0x3C0FAE0 | `int VI_PIN_MAP_ENTITY(Entity entity0, Vector3 vec1, int i2)` |
+
+- **Movie state and attach.** `VI_GET_BINK_MOVIE_STATE` and `VI_ATTACH_BINK_MOVIE_TO_ENTITY` use the movie-handle
+  function at RVA 0xDC57F0. The scripts wait for the state 2 before `PLAY_BINK_MOVIE`. Both handlers lie next to a
+  named Bink native (`GET_BINK_MOVIE_TIME`, `ATTACH_BINK_AUDIO_TO_ENTITY`).
+- **Movie on an entity, a model or a pinned map entity.** The three `VI_SET_*_BINK_MOVIE` handlers lie together
+  (0x3C17E40, 0x3C17ED0, 0x3C17F30). Only the model one was read (binkMovie -1 clears the link). The other two
+  are named from how the scripts call them. The middle argument (0 at the call sites seen) is not understood.
+  The three lie after `STOP_BINK_MOVIE` and `_UNPIN_MAP_ENTITY`, so the game's own command names probably do not start
+  with "Set". These are the weakest names here, with `VI_DRAW_SPRITE_WITH_UV`.
+- **Sprites.** Both sprite natives end in the draw routine of `DRAW_BINK_MOVIE` (RVA 0x3C34710) and take 15 cells.
+  The parameter order of `VI_DRAW_SPRITE_BY_KEY` is from one script call. That of `VI_DRAW_SPRITE_WITH_UV` was
+  not seen in a script and is copied from it (the cell types after the first two are the same).
+- **`VI_PIN_MAP_ENTITY`** returns the handle the scripts pass to `IS_MAP_ENTITY_PINNED`. It is not the reference
+  command `CommandPinMapEntity`: the next handler holds that name (`_PIN_MAP_ENTITY`, `(Entity) -> int`) with a
+  matching signature. Its parameters keep their placeholder names.
+- **Not from the pipeline.** Applied by hand like the names above. All eight are in `reviews.json` as `accept`
+  entries.
+
 ### What did not work
 
 - Hashing names to get the native hash (earlier work; 0 hits).
@@ -384,7 +451,7 @@ native.
   that its signature is compatible. It does not prove behaviour. Only the 62 `verified-*` entries prove behaviour.
 - Argument *meanings* follow the reference signature where the types fit. VI added and reordered
   parameters, so a `BOOL p3` may not mean what it meant in GTA V.
-- 4,569 natives are unnamed. Most have no counterpart name in GTA V or RDR2 to find.
+- 4,552 natives are unnamed. Most have no counterpart name in GTA V or RDR2 to find.
 - The sort keys of RDR2-only names are guesses (CamelCase of the public name).
 - `GET_ENTITY_HEADING` returns radians, not GTA V's degrees. Units can differ even when the name fits.
 - One build. We know nothing yet about hash stability across builds or on PC.

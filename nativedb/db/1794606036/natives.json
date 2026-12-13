@@ -19795,38 +19795,6 @@
     }
    }
   },
-  "0x0435B9DE747F9CE2": {
-   "name": "_0x0435B9DE747F9CE2",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    }
-   ],
-   "return_type": "int",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C08CD0",
-    "argc": 1,
-    "retc": 1,
-    "cells": [
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 7,
-    "programs": 3,
-    "param_evidence": [
-     "wrapper:i32"
-    ],
-    "return_evidence": "wrapper:movsxd",
-    "layout_bracket": [
-     "FREEZE_ENTITY_POSITION",
-     "GET_CARRIABLE_ENTITY_STATE"
-    ],
-    "namespace_guessed": true
-   }
-  },
   "0x04C3BBD9F967B74C": {
    "name": "CREATE_MODEL_HIDE",
    "params": [
@@ -21204,44 +21172,6 @@
       ]
      }
     }
-   }
-  },
-  "0x1EB7555E83290BD6": {
-   "name": "_0x1EB7555E83290BD6",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    },
-    {
-     "type": "float",
-     "name": "f1"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C128E0",
-    "argc": 2,
-    "retc": 0,
-    "cells": [
-     1,
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 36,
-    "programs": 2,
-    "param_evidence": [
-     "wrapper:i32",
-     "wrapper:movss"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT",
-     "SET_CAN_AUTO_VAULT_ON_ENTITY"
-    ],
-    "namespace_guessed": true
    }
   },
   "0x1F25C3E7BBDD3228": {
@@ -22689,7 +22619,7 @@
    }
   },
   "0x3980B5AE465105CB": {
-   "name": "_0x3980B5AE465105CB",
+   "name": "VI_PIN_MAP_ENTITY",
    "params": [
     {
      "type": "Entity",
@@ -22706,7 +22636,7 @@
    ],
    "return_type": "int",
    "build": "1.0.2.1",
-   "comment": "",
+   "comment": "reviewed: Our descriptive name, not a reference name. The reference names that sort in this bracket do not fit: _PIN_MAP_ENTITY (CommandPinMapEntity, (Entity) -> int) is held by the next handler (0x3C0FB50, 0xBD3E412C555348BB) with a matching signature, and PIN_INTERIOR_IN_MEMORY and PIN_ROPE_VERTEX return nothing, while this native takes five cells and returns an int. 87 call sites in 36 programs; the int it returns is what the scripts pass to IS_MAP_ENTITY_PINNED. Layout: between PIN_CLOSEST_MAP_ENTITY (0x3C0FA70) and _PIN_MAP_ENTITY, before PLACE_ENTITY_ON_GROUND_PROPERLY. The parameters are not understood beyond their types. Static analysis only: not called on Xbox hardware or in the game",
    "vi": {
     "rva": "0x03C0FAE0",
     "argc": 5,
@@ -22716,7 +22646,7 @@
      2,
      1
     ],
-    "confidence": "unnamed",
+    "confidence": "inferred-medium",
     "call_sites": 87,
     "programs": 36,
     "param_evidence": [
@@ -22728,8 +22658,7 @@
     "layout_bracket": [
      "PIN_CLOSEST_MAP_ENTITY",
      "PLACE_ENTITY_ON_GROUND_PROPERLY"
-    ],
-    "namespace_guessed": true
+    ]
    }
   },
   "0x3BD903475A3C78C9": {
@@ -23038,68 +22967,6 @@
      "cells_agree": true,
      "name_agrees": false
     }
-   }
-  },
-  "0x41A3B779106F0024": {
-   "name": "_0x41A3B779106F0024",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    },
-    {
-     "type": "BOOL",
-     "name": "b1"
-    },
-    {
-     "type": "BOOL",
-     "name": "b2"
-    },
-    {
-     "type": "int",
-     "name": "i3"
-    },
-    {
-     "type": "BOOL",
-     "name": "b4"
-    },
-    {
-     "type": "float",
-     "name": "f5"
-    }
-   ],
-   "return_type": "int",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C12810",
-    "argc": 6,
-    "retc": 1,
-    "cells": [
-     1,
-     1,
-     1,
-     1,
-     1,
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 6,
-    "programs": 3,
-    "param_evidence": [
-     "wrapper:i32",
-     "wrapper:!=0",
-     "wrapper:!=0",
-     "wrapper:i32",
-     "wrapper:!=0",
-     "wrapper:movss"
-    ],
-    "return_evidence": "wrapper:movsxd",
-    "layout_bracket": [
-     "SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT",
-     "SET_CAN_AUTO_VAULT_ON_ENTITY"
-    ],
-    "namespace_guessed": true
    }
   },
   "0x41ED1695DFC41002": {
@@ -23575,62 +23442,6 @@
      }
     ],
     "namespace_guessed": true
-   }
-  },
-  "0x48A2E72C85A0662A": {
-   "name": "_0x48A2E72C85A0662A",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    },
-    {
-     "type": "Entity",
-     "name": "entity1"
-    },
-    {
-     "type": "int",
-     "name": "i2"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C05A40",
-    "argc": 4,
-    "retc": 0,
-    "cells": [
-     1,
-     2,
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 3,
-    "programs": 2,
-    "param_evidence": [
-     "wrapper:i32",
-     "cmd-proto:_QWORD * | wrapper resolves it as CEntity",
-     "wrapper:i32"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "APPLY_FORCE_TO_ENTITY",
-     "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"
-    ],
-    "namespace_guessed": true,
-    "hash_args": {
-     "i2": {
-      "distinct": 1,
-      "uses": 2,
-      "top": [
-       {
-        "hash": "0xBAAAB8B6",
-        "count": 2
-       }
-      ]
-     }
-    }
    }
   },
   "0x492847A4521D779D": {
@@ -25383,44 +25194,6 @@
     "layout_bracket": [
      "SET_ENTITY_INVINCIBLE",
      "SET_ENTITY_IS_TARGET_PRIORITY"
-    ],
-    "namespace_guessed": true
-   }
-  },
-  "0x68E60CFD8037E898": {
-   "name": "_0x68E60CFD8037E898",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    },
-    {
-     "type": "float",
-     "name": "f1"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C12890",
-    "argc": 2,
-    "retc": 0,
-    "cells": [
-     1,
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 15,
-    "programs": 1,
-    "param_evidence": [
-     "wrapper:i32",
-     "wrapper:movss"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT",
-     "SET_CAN_AUTO_VAULT_ON_ENTITY"
     ],
     "namespace_guessed": true
    }
@@ -27668,44 +27441,6 @@
      "cells_agree": true,
      "name_agrees": false
     }
-   }
-  },
-  "0x9260B80BE1CB2C3A": {
-   "name": "_0x9260B80BE1CB2C3A",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    },
-    {
-     "type": "Entity",
-     "name": "entity1"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C05AC0",
-    "argc": 3,
-    "retc": 0,
-    "cells": [
-     1,
-     2
-    ],
-    "confidence": "unnamed",
-    "call_sites": 2,
-    "programs": 1,
-    "param_evidence": [
-     "wrapper:i32",
-     "cmd-proto:_QWORD * | wrapper resolves it as CEntity"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "APPLY_FORCE_TO_ENTITY",
-     "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"
-    ],
-    "namespace_guessed": true
    }
   },
   "0x92685101D5F8B3BF": {
@@ -30891,45 +30626,6 @@
       ]
      }
     }
-   }
-  },
-  "0xCACA84DF879BF2D4": {
-   "name": "_0xCACA84DF879BF2D4",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    }
-   ],
-   "return_type": "float",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C08D90",
-    "argc": 1,
-    "retc": 1,
-    "cells": [
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 11,
-    "programs": 3,
-    "param_evidence": [
-     "wrapper:i32"
-    ],
-    "return_evidence": "wrapper:movss",
-    "layout_bracket": [
-     "FREEZE_ENTITY_POSITION",
-     "GET_CARRIABLE_ENTITY_STATE"
-    ],
-    "candidates": [
-     {
-      "name": "GET_BINK_MOVIE_TIME",
-      "signature_cost": 0.0,
-      "margin": 0.15
-     }
-    ],
-    "namespace_guessed": true
    }
   },
   "0xCB97E35A7D305AF1": {
@@ -35247,6 +34943,37 @@
     }
    }
   },
+  "0x0435B9DE747F9CE2": {
+   "name": "VI_GET_BINK_MOVIE_STATE",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "int",
+   "build": "1.0.2.1",
+   "comment": "reviewed: Our descriptive name, not a reference name. The handler converts its id with the shared movie-handle function at RVA 0xDC57F0 (the one DRAW_BINK_MOVIE and the other Bink movie natives use) and returns an int. The game's scripts wait for it to return 2 before they call PLAY_BINK_MOVIE. Layout: between FREEZE_ENTITY_POSITION and GET_CARRIABLE_ENTITY_STATE, directly before GET_BINK_MOVIE_TIME. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C08CD0",
+    "argc": 1,
+    "retc": 1,
+    "cells": [
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 7,
+    "programs": 3,
+    "param_evidence": [
+     "wrapper:i32"
+    ],
+    "return_evidence": "wrapper:movsxd",
+    "layout_bracket": [
+     "FREEZE_ENTITY_POSITION",
+     "GET_CARRIABLE_ENTITY_STATE"
+    ]
+   }
+  },
   "0x0818D210D8B4C254": {
    "name": "RESET_PARTICLE_FX_OVERRIDE",
    "params": [
@@ -35780,6 +35507,81 @@
     }
    }
   },
+  "0x1EB7555E83290BD6": {
+   "name": "SET_BINK_MOVIE_VOLUME",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    },
+    {
+     "type": "float",
+     "name": "volume"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. Two argument cells, the movie id and a float. The script program 0x08D17348 calls the family in the order open, play, draw each frame, then volume 0, stop, release; this native is the volume 0 step. Layout: the handler lies between SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT and SET_CAN_AUTO_VAULT_ON_ENTITY, where SET_BINK_MOVIE_VOLUME sorts, directly after the handlers named SET_BINK_MOVIE and SET_BINK_MOVIE_TIME. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C128E0",
+    "argc": 2,
+    "retc": 0,
+    "cells": [
+     1,
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 36,
+    "programs": 2,
+    "param_evidence": [
+     "wrapper:i32",
+     "wrapper:movss"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT",
+     "SET_CAN_AUTO_VAULT_ON_ENTITY"
+    ]
+   }
+  },
+  "0x1F33DC2C833FD48B": {
+   "name": "RELEASE_BINK_MOVIE",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. The script program 0x08D17348 calls the family in the order open, play, draw each frame, then volume 0, stop, release; this native is the release step. Layout: the handler lies between QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS and REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE, where RELEASE_BINK_MOVIE sorts. The pipeline ranked the same name as its candidate (signature cost 0.00, margin 0.25). Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C10830",
+    "argc": 1,
+    "retc": 0,
+    "cells": [
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 40,
+    "programs": 3,
+    "param_evidence": [
+     "wrapper:i32"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS",
+     "REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE"
+    ],
+    "candidates": [
+     {
+      "name": "RELEASE_BINK_MOVIE",
+      "signature_cost": 0.0,
+      "margin": 0.25
+     }
+    ]
+   }
+  },
   "0x1FFECEBF04768D45": {
    "name": "REMOVE_DECALS_FROM_OBJECT",
    "params": [
@@ -36144,6 +35946,37 @@
      "SET_SCRIPT_GFX_DRAW_ORDER"
     ],
     "namespace_guessed": true
+   }
+  },
+  "0x2A7CF556B27DD496": {
+   "name": "STOP_BINK_MOVIE",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. The script program 0x08D17348 calls the family in the order open, play, draw each frame, then volume 0, stop, release; this native is the stop step. Layout: the handler lies between ANIMPOSTFX_STOP_ALL and STOP_ENTITY_ANIM, where STOP_BINK_MOVIE sorts. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C173C0",
+    "argc": 1,
+    "retc": 0,
+    "cells": [
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 36,
+    "programs": 2,
+    "param_evidence": [
+     "wrapper:i32"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "ANIMPOSTFX_STOP_ALL",
+     "STOP_ENTITY_ANIM"
+    ]
    }
   },
   "0x2FC2D1758CCAB049": {
@@ -36606,6 +36439,67 @@
     "namespace_guessed": true
    }
   },
+  "0x41A3B779106F0024": {
+   "name": "SET_BINK_MOVIE",
+   "params": [
+    {
+     "type": "int",
+     "name": "nameHash"
+    },
+    {
+     "type": "BOOL",
+     "name": "p1"
+    },
+    {
+     "type": "BOOL",
+     "name": "p2"
+    },
+    {
+     "type": "int",
+     "name": "p3"
+    },
+    {
+     "type": "BOOL",
+     "name": "p4"
+    },
+    {
+     "type": "float",
+     "name": "startTime"
+    }
+   ],
+   "return_type": "int",
+   "build": "1.0.2.1",
+   "comment": "reviewed: Six argument cells (a 32-bit name hash, two flags, an int, a flag, a float start time) and one int result, the movie id that the other Bink movie natives take (-1 on failure); those handlers convert that id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. The script program 0x08D17348 calls the family in the order open, play, draw each frame, then volume 0, stop, release; this native is the open step. Layout: the handler lies between SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT and SET_CAN_AUTO_VAULT_ON_ENTITY, where SET_BINK_MOVIE sorts, directly before the handlers named SET_BINK_MOVIE_TIME and SET_BINK_MOVIE_VOLUME. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C12810",
+    "argc": 6,
+    "retc": 1,
+    "cells": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 6,
+    "programs": 3,
+    "param_evidence": [
+     "wrapper:i32",
+     "wrapper:!=0",
+     "wrapper:!=0",
+     "wrapper:i32",
+     "wrapper:!=0",
+     "wrapper:movss"
+    ],
+    "return_evidence": "wrapper:movsxd",
+    "layout_bracket": [
+     "SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT",
+     "SET_CAN_AUTO_VAULT_ON_ENTITY"
+    ]
+   }
+  },
   "0x42128CC45D5AE796": {
    "name": "_IS_TEXTURE_IN_DICT",
    "params": [
@@ -36905,6 +36799,61 @@
      }
     ],
     "namespace_guessed": true
+   }
+  },
+  "0x48A2E72C85A0662A": {
+   "name": "ATTACH_BINK_AUDIO_TO_ENTITY",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    },
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "int",
+     "name": "p2"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. Four argument cells: the movie id, an entity reference (2 cells, resolved as CEntity) and an int. Layout: the handler lies between APPLY_FORCE_TO_ENTITY and ATTACH_ENTITY_TO_ENTITY_PHYSICALLY, where ATTACH_BINK_AUDIO_TO_ENTITY sorts. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C05A40",
+    "argc": 4,
+    "retc": 0,
+    "cells": [
+     1,
+     2,
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 3,
+    "programs": 2,
+    "param_evidence": [
+     "wrapper:i32",
+     "cmd-proto:_QWORD * | wrapper resolves it as CEntity",
+     "wrapper:i32"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "APPLY_FORCE_TO_ENTITY",
+     "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"
+    ],
+    "hash_args": {
+     "p2": {
+      "distinct": 1,
+      "uses": 2,
+      "top": [
+       {
+        "hash": "0xBAAAB8B6",
+        "count": 2
+       }
+      ]
+     }
+    }
    }
   },
   "0x4A6560C618A11572": {
@@ -37800,6 +37749,43 @@
     "ref_gta5db": "0xB44250AAA456492D"
    }
   },
+  "0x68E60CFD8037E898": {
+   "name": "SET_BINK_MOVIE_TIME",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    },
+    {
+     "type": "float",
+     "name": "time"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. Two argument cells, the movie id and a float. Layout: the handler lies between SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT and SET_CAN_AUTO_VAULT_ON_ENTITY, where SET_BINK_MOVIE_TIME sorts, between the handlers named SET_BINK_MOVIE and SET_BINK_MOVIE_VOLUME. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C12890",
+    "argc": 2,
+    "retc": 0,
+    "cells": [
+     1,
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 15,
+    "programs": 1,
+    "param_evidence": [
+     "wrapper:i32",
+     "wrapper:movss"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "SCRIPT_OVERRIDE_ENTITY_LOOT_TABLE_PERMANENT",
+     "SET_CAN_AUTO_VAULT_ON_ENTITY"
+    ]
+   }
+  },
   "0x6C1D4C2C58FAC6BD": {
    "name": "GET_TIMECYCLE_MODIFIER_INDEX",
    "params": [],
@@ -38373,6 +38359,49 @@
     "ref_gta5db": "0xD2300034310557E4"
    }
   },
+  "0x8355B9036B837360": {
+   "name": "VI_SET_MODEL_BINK_MOVIE",
+   "params": [
+    {
+     "type": "Any",
+     "name": "model"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "BOOL",
+   "build": "1.0.2.1",
+   "comment": "reviewed: Our descriptive name, not a reference name. The command at RVA 0x3C21A90 clears the link when binkMovie is -1; otherwise it converts the id with the shared movie-handle function at RVA 0xDC57F0 (the one DRAW_BINK_MOVIE and the other Bink movie natives use) and links the movie to the model. The scripts call it with prop_am_excon_outdoor_movie_screen_01a (0xE0E79A942FE47901) and the movie, and with -1 when the movie ends. The middle argument is not understood. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C17F30",
+    "argc": 3,
+    "retc": 1,
+    "cells": [
+     1,
+     1,
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 5,
+    "programs": 1,
+    "param_evidence": [
+     "wrapper:i64 | cmd-proto:__int64",
+     "wrapper:i32",
+     "wrapper:i32"
+    ],
+    "return_evidence": "wrapper:movzx al",
+    "layout_bracket": [
+     "SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME",
+     "SET_PARTICLE_FX_LOOPED_ALPHA"
+    ]
+   }
+  },
   "0x83CD1CF74C1DBDBA": {
    "name": "_0x83CD1CF74C1DBDBA",
    "params": [
@@ -38838,72 +38867,72 @@
    }
   },
   "0x8D4DB9B0A2CE7065": {
-   "name": "_0x8D4DB9B0A2CE7065",
+   "name": "VI_DRAW_SPRITE_WITH_UV",
    "params": [
     {
      "type": "Any",
-     "name": "any0"
+     "name": "textureDict"
     },
     {
      "type": "Any",
-     "name": "any1"
+     "name": "textureName"
     },
     {
      "type": "float",
-     "name": "f2"
+     "name": "x"
     },
     {
      "type": "float",
-     "name": "f3"
+     "name": "y"
     },
     {
      "type": "float",
-     "name": "f4"
+     "name": "width"
     },
     {
      "type": "float",
-     "name": "f5"
+     "name": "height"
     },
     {
      "type": "float",
-     "name": "f6"
+     "name": "rotation"
     },
     {
      "type": "int",
-     "name": "i7"
+     "name": "r"
     },
     {
      "type": "int",
-     "name": "i8"
+     "name": "g"
     },
     {
      "type": "int",
-     "name": "i9"
+     "name": "b"
     },
     {
      "type": "int",
-     "name": "i10"
+     "name": "a"
     },
     {
      "type": "float",
-     "name": "f11"
+     "name": "u0"
     },
     {
      "type": "float",
-     "name": "f12"
+     "name": "v0"
     },
     {
      "type": "float",
-     "name": "f13"
+     "name": "u1"
     },
     {
      "type": "float",
-     "name": "f14"
+     "name": "v1"
     }
    ],
    "return_type": "void",
    "build": "1.0.2.1",
-   "comment": "",
+   "comment": "reviewed: Our descriptive name, not a reference name. The handler looks the texture up by dictionary and name (RVA 0x44F1730, 0x44FB010) and ends in the draw routine DRAW_BINK_MOVIE uses (RVA 0x3C34710). No script call was inspected: the parameter order is taken from VI_DRAW_SPRITE_BY_KEY, whose cell types after the first two are the same. Layout: between DRAW_LIGHT_WITH_RANGE and ENABLE_ENTITYMASK. Static analysis only: not called on Xbox hardware or in the game",
    "vi": {
     "rva": "0x03C07D40",
     "argc": 15,
@@ -38925,7 +38954,7 @@
      1,
      1
     ],
-    "confidence": "unnamed",
+    "confidence": "inferred-medium",
     "call_sites": 3,
     "programs": 2,
     "param_evidence": [
@@ -38949,8 +38978,7 @@
     "layout_bracket": [
      "DRAW_LIGHT_WITH_RANGE",
      "ENABLE_ENTITYMASK"
-    ],
-    "namespace_guessed": true
+    ]
    }
   },
   "0x8D895E22CC55EBB1": {
@@ -39139,6 +39167,43 @@
      }
     ],
     "namespace_guessed": true
+   }
+  },
+  "0x9260B80BE1CB2C3A": {
+   "name": "VI_ATTACH_BINK_MOVIE_TO_ENTITY",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    },
+    {
+     "type": "Entity",
+     "name": "entity"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: Our descriptive name, not a reference name. The handler uses the shared movie-handle function at RVA 0xDC57F0 (the one DRAW_BINK_MOVIE and the other Bink movie natives use) and applies the movie to each drawable of the entity (RVA 0x1818B00, then 0x1818BF0). It is the first call when the scripts start a movie on a projector prop. Layout: directly after ATTACH_BINK_AUDIO_TO_ENTITY, before ATTACH_ENTITY_TO_ENTITY_PHYSICALLY. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C05AC0",
+    "argc": 3,
+    "retc": 0,
+    "cells": [
+     1,
+     2
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 2,
+    "programs": 1,
+    "param_evidence": [
+     "wrapper:i32",
+     "cmd-proto:_QWORD * | wrapper resolves it as CEntity"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "APPLY_FORCE_TO_ENTITY",
+     "ATTACH_ENTITY_TO_ENTITY_PHYSICALLY"
+    ]
    }
   },
   "0x953D811632D7B1D0": {
@@ -39426,72 +39491,72 @@
    }
   },
   "0x9F47B86CD5A28148": {
-   "name": "_0x9F47B86CD5A28148",
+   "name": "VI_DRAW_SPRITE_BY_KEY",
    "params": [
     {
      "type": "Any",
-     "name": "any0"
+     "name": "textureKey"
     },
     {
      "type": "int",
-     "name": "i1"
+     "name": "textureName"
     },
     {
      "type": "float",
-     "name": "f2"
+     "name": "x"
     },
     {
      "type": "float",
-     "name": "f3"
+     "name": "y"
     },
     {
      "type": "float",
-     "name": "f4"
+     "name": "width"
     },
     {
      "type": "float",
-     "name": "f5"
+     "name": "height"
     },
     {
      "type": "float",
-     "name": "f6"
+     "name": "rotation"
     },
     {
      "type": "int",
-     "name": "i7"
+     "name": "r"
     },
     {
      "type": "int",
-     "name": "i8"
+     "name": "g"
     },
     {
      "type": "int",
-     "name": "i9"
+     "name": "b"
     },
     {
      "type": "int",
-     "name": "i10"
+     "name": "a"
     },
     {
      "type": "float",
-     "name": "f11"
+     "name": "u0"
     },
     {
      "type": "float",
-     "name": "f12"
+     "name": "v0"
     },
     {
      "type": "float",
-     "name": "f13"
+     "name": "u1"
     },
     {
      "type": "float",
-     "name": "f14"
+     "name": "v1"
     }
    ],
    "return_type": "void",
    "build": "1.0.2.1",
-   "comment": "",
+   "comment": "reviewed: Our descriptive name, not a reference name. The handler looks the texture up by a 64-bit key and a 32-bit name (RVA 0x3C2B660) and ends in the draw routine DRAW_BINK_MOVIE uses (RVA 0x3C34710). One script call passes (key, name, x, y, w, h, 0, r, g, b, a, 0.0, 0.0, 1.0, 1.0). Layout: between DRAW_LIGHT_WITH_RANGE and ENABLE_ENTITYMASK. Static analysis only: not called on Xbox hardware or in the game",
    "vi": {
     "rva": "0x03C07B10",
     "argc": 15,
@@ -39513,7 +39578,7 @@
      1,
      1
     ],
-    "confidence": "unnamed",
+    "confidence": "inferred-medium",
     "call_sites": 4,
     "programs": 3,
     "param_evidence": [
@@ -39537,8 +39602,7 @@
     "layout_bracket": [
      "DRAW_LIGHT_WITH_RANGE",
      "ENABLE_ENTITYMASK"
-    ],
-    "namespace_guessed": true
+    ]
    }
   },
   "0xA1522E40CA1C2973": {
@@ -39782,6 +39846,44 @@
       ]
      }
     }
+   }
+  },
+  "0xA5016779EEC949E3": {
+   "name": "PLAY_BINK_MOVIE",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. The script program 0x08D17348 calls the family in the order open, play, draw each frame, then volume 0, stop, release; this native is the play step. Layout: the handler lies between PLACE_ENTITY_ON_GROUND_PROPERLY and QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS, where PLAY_BINK_MOVIE sorts. The pipeline ranked the same name as its candidate (signature cost 0.00, margin 0.40). Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C0FCD0",
+    "argc": 1,
+    "retc": 0,
+    "cells": [
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 22,
+    "programs": 3,
+    "param_evidence": [
+     "wrapper:i32"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "PLACE_ENTITY_ON_GROUND_PROPERLY",
+     "QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS"
+    ],
+    "candidates": [
+     {
+      "name": "PLAY_BINK_MOVIE",
+      "signature_cost": 0.0,
+      "margin": 0.4
+     }
+    ]
    }
   },
   "0xA639BE0BAF3CDDB1": {
@@ -40158,6 +40260,49 @@
      "SET_PARTICLE_FX_LOOPED_OFFSETS"
     ],
     "namespace_guessed": true
+   }
+  },
+  "0xB385BE27CFC70B7A": {
+   "name": "VI_SET_ENTITY_BINK_MOVIE",
+   "params": [
+    {
+     "type": "Entity",
+     "name": "entity"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "BOOL",
+   "build": "1.0.2.1",
+   "comment": "reviewed: Our descriptive name, not a reference name; what it does is read from the call sites only. The script program 0x08D17348 calls it as (entity, 0, movie) right after VI_ATTACH_BINK_MOVIE_TO_ENTITY when a movie starts on a prop. The middle argument is not understood. Its handler is next to VI_SET_MAP_ENTITY_BINK_MOVIE (0x3C17ED0) and VI_SET_MODEL_BINK_MOVIE (0x3C17F30). Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C17E40",
+    "argc": 4,
+    "retc": 1,
+    "cells": [
+     2,
+     1,
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 5,
+    "programs": 1,
+    "param_evidence": [
+     "cmd-proto:_QWORD * | wrapper resolves it as CEntity",
+     "wrapper:i32",
+     "wrapper:i32"
+    ],
+    "return_evidence": "wrapper:movzx al",
+    "layout_bracket": [
+     "SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME",
+     "SET_PARTICLE_FX_LOOPED_ALPHA"
+    ]
    }
   },
   "0xB39B02DE99A9F5F2": {
@@ -40630,6 +40775,37 @@
     "ref_gta5db": "0xD801CC02177FA3F1"
    }
   },
+  "0xC8E7BC3D89BC19D4": {
+   "name": "PAUSE_BINK_MOVIE",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "void",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. Layout: the handler lies between IS_TRACKED_POINT_VISIBLE and PIN_CLOSEST_MAP_ENTITY, where PAUSE_BINK_MOVIE sorts. GTA V's registration list has no PAUSE_BINK_MOVIE, so unlike the other eight this name is ours by analogy, not a reference name. Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C0FA20",
+    "argc": 1,
+    "retc": 0,
+    "cells": [
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 5,
+    "programs": 2,
+    "param_evidence": [
+     "wrapper:i32"
+    ],
+    "return_evidence": "",
+    "layout_bracket": [
+     "IS_TRACKED_POINT_VISIBLE",
+     "PIN_CLOSEST_MAP_ENTITY"
+    ]
+   }
+  },
   "0xC98DB4FF5D1D01DF": {
    "name": "_0xC98DB4FF5D1D01DF",
    "params": [
@@ -40838,6 +41014,44 @@
      "ADD_EXPLOSION_WITH_USER_VFX"
     ],
     "ref_rdr3db": "0x958DEBD9353C0935"
+   }
+  },
+  "0xCACA84DF879BF2D4": {
+   "name": "GET_BINK_MOVIE_TIME",
+   "params": [
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "float",
+   "build": "1.0.2.1",
+   "comment": "reviewed: The handler converts its movie id with the function at RVA 0xDC57F0, the same one DRAW_BINK_MOVIE (0xC55C0C33D58CEC75) uses. One argument cell and a float result. Layout: the handler lies between FREEZE_ENTITY_POSITION and GET_CARRIABLE_ENTITY_STATE, where GET_BINK_MOVIE_TIME sorts. The pipeline ranked the same name as its candidate (signature cost 0.00, margin 0.15). Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C08D90",
+    "argc": 1,
+    "retc": 1,
+    "cells": [
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 11,
+    "programs": 3,
+    "param_evidence": [
+     "wrapper:i32"
+    ],
+    "return_evidence": "wrapper:movss",
+    "layout_bracket": [
+     "FREEZE_ENTITY_POSITION",
+     "GET_CARRIABLE_ENTITY_STATE"
+    ],
+    "candidates": [
+     {
+      "name": "GET_BINK_MOVIE_TIME",
+      "signature_cost": 0.0,
+      "margin": 0.15
+     }
+    ]
    }
   },
   "0xCBF612621AD6D7E4": {
@@ -41281,6 +41495,56 @@
      }
     ],
     "namespace_guessed": true
+   }
+  },
+  "0xE309B60C1D5C5EFE": {
+   "name": "VI_SET_MAP_ENTITY_BINK_MOVIE",
+   "params": [
+    {
+     "type": "int",
+     "name": "pinnedEntity"
+    },
+    {
+     "type": "int",
+     "name": "p1"
+    },
+    {
+     "type": "int",
+     "name": "binkMovie"
+    }
+   ],
+   "return_type": "BOOL",
+   "build": "1.0.2.1",
+   "comment": "reviewed: Our descriptive name, not a reference name; what it does is read from the call sites only. The script program 0x4C8A2282 pins a map object, waits for IS_MAP_ENTITY_PINNED, opens a movie and calls this as (pin handle, 0, movie). The middle argument is not understood. Its handler lies between VI_SET_ENTITY_BINK_MOVIE (0x3C17E40) and VI_SET_MODEL_BINK_MOVIE (0x3C17F30). Static analysis only: not called on Xbox hardware or in the game",
+   "vi": {
+    "rva": "0x03C17ED0",
+    "argc": 3,
+    "retc": 1,
+    "cells": [
+     1,
+     1,
+     1
+    ],
+    "confidence": "inferred-medium",
+    "call_sites": 22,
+    "programs": 2,
+    "param_evidence": [
+     "wrapper:i32",
+     "wrapper:i32",
+     "wrapper:i32"
+    ],
+    "return_evidence": "wrapper:movzx al",
+    "layout_bracket": [
+     "SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME",
+     "SET_PARTICLE_FX_LOOPED_ALPHA"
+    ],
+    "candidates": [
+     {
+      "name": "UGC_QUERY_MOST_RECENTLY_CREATED_CONTENT",
+      "signature_cost": 1.5,
+      "margin": 0.3
+     }
+    ]
    }
   },
   "0xE374C7EB303387C6": {
@@ -198053,44 +198317,6 @@
     }
    }
   },
-  "0x1F33DC2C833FD48B": {
-   "name": "_0x1F33DC2C833FD48B",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C10830",
-    "argc": 1,
-    "retc": 0,
-    "cells": [
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 40,
-    "programs": 3,
-    "param_evidence": [
-     "wrapper:i32"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS",
-     "REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE"
-    ],
-    "candidates": [
-     {
-      "name": "RELEASE_BINK_MOVIE",
-      "signature_cost": 0.0,
-      "margin": 0.25
-     }
-    ]
-   }
-  },
   "0x1F402CF6851761F3": {
    "name": "_0x1F402CF6851761F3",
    "params": [
@@ -204264,37 +204490,6 @@
     "layout_bracket": [
      "REMOVE_MODEL_SWAP",
      "REMOVE_PARTICLE_FX_IN_RANGE"
-    ]
-   }
-  },
-  "0x2A7CF556B27DD496": {
-   "name": "_0x2A7CF556B27DD496",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C173C0",
-    "argc": 1,
-    "retc": 0,
-    "cells": [
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 36,
-    "programs": 2,
-    "param_evidence": [
-     "wrapper:i32"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "ANIMPOSTFX_STOP_ALL",
-     "STOP_ENTITY_ANIM"
     ]
    }
   },
@@ -247681,49 +247876,6 @@
     ]
    }
   },
-  "0x8355B9036B837360": {
-   "name": "_0x8355B9036B837360",
-   "params": [
-    {
-     "type": "Any",
-     "name": "any0"
-    },
-    {
-     "type": "int",
-     "name": "i1"
-    },
-    {
-     "type": "int",
-     "name": "i2"
-    }
-   ],
-   "return_type": "BOOL",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C17F30",
-    "argc": 3,
-    "retc": 1,
-    "cells": [
-     1,
-     1,
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 5,
-    "programs": 1,
-    "param_evidence": [
-     "wrapper:i64 | cmd-proto:__int64",
-     "wrapper:i32",
-     "wrapper:i32"
-    ],
-    "return_evidence": "wrapper:movzx al",
-    "layout_bracket": [
-     "SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME",
-     "SET_PARTICLE_FX_LOOPED_ALPHA"
-    ]
-   }
-  },
   "0x8358A8449AB90357": {
    "name": "_0x8358A8449AB90357",
    "params": [
@@ -264104,44 +264256,6 @@
     ]
    }
   },
-  "0xA5016779EEC949E3": {
-   "name": "_0xA5016779EEC949E3",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C0FCD0",
-    "argc": 1,
-    "retc": 0,
-    "cells": [
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 22,
-    "programs": 3,
-    "param_evidence": [
-     "wrapper:i32"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "PLACE_ENTITY_ON_GROUND_PROPERLY",
-     "QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS"
-    ],
-    "candidates": [
-     {
-      "name": "PLAY_BINK_MOVIE",
-      "signature_cost": 0.0,
-      "margin": 0.4
-     }
-    ]
-   }
-  },
   "0xA515C2FD7B30A88F": {
    "name": "_0xA515C2FD7B30A88F",
    "params": [
@@ -271555,49 +271669,6 @@
       "signature_cost": 2.0,
       "margin": 0.15
      }
-    ]
-   }
-  },
-  "0xB385BE27CFC70B7A": {
-   "name": "_0xB385BE27CFC70B7A",
-   "params": [
-    {
-     "type": "Entity",
-     "name": "entity0"
-    },
-    {
-     "type": "int",
-     "name": "i1"
-    },
-    {
-     "type": "int",
-     "name": "i2"
-    }
-   ],
-   "return_type": "BOOL",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C17E40",
-    "argc": 4,
-    "retc": 1,
-    "cells": [
-     2,
-     1,
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 5,
-    "programs": 1,
-    "param_evidence": [
-     "cmd-proto:_QWORD * | wrapper resolves it as CEntity",
-     "wrapper:i32",
-     "wrapper:i32"
-    ],
-    "return_evidence": "wrapper:movzx al",
-    "layout_bracket": [
-     "SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME",
-     "SET_PARTICLE_FX_LOOPED_ALPHA"
     ]
    }
   },
@@ -284110,37 +284181,6 @@
     "layout_bracket": [
      null,
      null
-    ]
-   }
-  },
-  "0xC8E7BC3D89BC19D4": {
-   "name": "_0xC8E7BC3D89BC19D4",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    }
-   ],
-   "return_type": "void",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C0FA20",
-    "argc": 1,
-    "retc": 0,
-    "cells": [
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 5,
-    "programs": 2,
-    "param_evidence": [
-     "wrapper:i32"
-    ],
-    "return_evidence": "",
-    "layout_bracket": [
-     "IS_TRACKED_POINT_VISIBLE",
-     "PIN_CLOSEST_MAP_ENTITY"
     ]
    }
   },
@@ -299710,56 +299750,6 @@
       "name": "GET_IS_DOOR_VALID",
       "signature_cost": 0.85,
       "margin": 0.5
-     }
-    ]
-   }
-  },
-  "0xE309B60C1D5C5EFE": {
-   "name": "_0xE309B60C1D5C5EFE",
-   "params": [
-    {
-     "type": "int",
-     "name": "i0"
-    },
-    {
-     "type": "int",
-     "name": "i1"
-    },
-    {
-     "type": "int",
-     "name": "i2"
-    }
-   ],
-   "return_type": "BOOL",
-   "build": "1.0.2.1",
-   "comment": "",
-   "vi": {
-    "rva": "0x03C17ED0",
-    "argc": 3,
-    "retc": 1,
-    "cells": [
-     1,
-     1,
-     1
-    ],
-    "confidence": "unnamed",
-    "call_sites": 22,
-    "programs": 2,
-    "param_evidence": [
-     "wrapper:i32",
-     "wrapper:i32",
-     "wrapper:i32"
-    ],
-    "return_evidence": "wrapper:movzx al",
-    "layout_bracket": [
-     "SUPPRESS_SHOCKING_EVENTS_NEXT_FRAME",
-     "SET_PARTICLE_FX_LOOPED_ALPHA"
-    ],
-    "candidates": [
-     {
-      "name": "UGC_QUERY_MOST_RECENTLY_CREATED_CONTENT",
-      "signature_cost": 1.5,
-      "margin": 0.3
      }
     ]
    }

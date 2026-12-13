@@ -91532,7 +91532,7 @@ prop_am_excon_notepad_discog1_01a	0xB133DD68681E47E6	-	script	-	words	-
 prop_am_excon_notepad_doodle_01a	0x00F9A4E7D615EFAB	-	script	-	words	-
 prop_am_excon_notepad_realestate_01a	0x52A8146D048E377F	-	script	SET_WEATHER_TYPE	words	-
 prop_am_excon_notepad_wetlands_01a	0x3678CF35C3A425B8	-	script	-	words	-
-prop_am_excon_outdoor_movie_screen_01a	0xE0E79A942FE47901	-	script	_0x8355B9036B837360,_0xB89B3E498232E254,_0xB385BE27CFC70B7A	words	-
+prop_am_excon_outdoor_movie_screen_01a	0xE0E79A942FE47901	-	script	VI_SET_MODEL_BINK_MOVIE,_0xB89B3E498232E254,VI_SET_ENTITY_BINK_MOVIE	words	-
 prop_am_excon_peachsign_01a	0x487BEFFAF4956610	-	script	IS_ENTITY_DEAD	rpf,words	-
 prop_am_excon_phone_01a	0x02EE69B8D83DC9AD	-	script	-	words	-
 prop_am_excon_photo_bunkerhatch_01a	0x416271DB8B6E1F37	-	script	-	words	-
@@ -91850,7 +91850,7 @@ prop_am_pool_table_top_01a	0x893DD7C3EDEC2753	-	script	-	words	-
 prop_am_portobog_01a	0x356ECF3F4D9C0B81	-	script	DESTROY_ITEMSET,GET_ITEMSET_SIZE,_GET_ENTITIES_FROM_PROP_SET	words	-
 prop_am_pot_04a	0x353A95AB9FEF0B88	-	script	-	words	-
 prop_am_projector_01a	0x76E81DA5C2209FC6	-	script	-	words	-
-prop_am_projector_01b	0x78345A3D9B3D6D90	-	script	_0x8355B9036B837360	words	-
+prop_am_projector_01b	0x78345A3D9B3D6D90	-	script	VI_SET_MODEL_BINK_MOVIE	words	-
 prop_am_projector_02a	0x0856CCFE1552BEC5	-	script	-	words	-
 prop_am_projector_s_01a	0x59A27D84AC99911C	-	script	-	words	-
 prop_am_proteinbar_egochaser_pack_01a	0xAD66A1A5C07E46FB	-	script	-	words	-
