@@ -369,5 +369,20 @@ inline void* game_tls() {
     const shvi_api* a = api();
     return a && SHVI_API_HAS(a, game_tls) && a->game_tls ? a->game_tls() : nullptr;
 }
+// ABI 1.17. Runs fn(user) inside the game scripts' run, right after a game script's call to `native` (engine hash)
+// returns, on that script's thread: natives and game_call work there, script_wait does not. Game work that hangs
+// when done from a tick (script UI notices) belongs here. Runs on every such call: return at once when idle.
+inline int script_point_register(std::uint64_t native, shvi_script_point_fn fn, void* user = nullptr) {
+    const shvi_api* a = api();
+    return a && SHVI_API_HAS(a, script_point_unregister) && a->script_point_register
+               ? a->script_point_register(SHVI_THIS_MODULE, native, fn, user)
+               : SHVI_E_UNSUPPORTED;
+}
+inline int script_point_unregister(std::uint64_t native, shvi_script_point_fn fn, void* user = nullptr) {
+    const shvi_api* a = api();
+    return a && SHVI_API_HAS(a, script_point_unregister) && a->script_point_unregister
+               ? a->script_point_unregister(native, fn, user)
+               : SHVI_E_UNSUPPORTED;
+}
 
 }  // namespace shvi

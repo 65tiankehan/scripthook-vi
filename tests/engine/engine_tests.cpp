@@ -180,6 +180,12 @@ static void TestHost() {
         CHECK(g_api->game_unhook(&matches) == SHVI_E_UNSUPPORTED);
         CHECK(g_api->game_call(reinterpret_cast<void*>(&AddThree), 0, nullptr, 0, &ret) == SHVI_E_NOT_READY);
     }
+    {  // ABI 1.17: no hook backend here, so no script points
+        CHECK(SHVI_API_HAS(g_api, script_point_unregister));
+        CHECK(g_api->script_point_register(&owner, shvi_engine_hash("PLAYER_PED_ID"), TickFn, nullptr) ==
+              SHVI_E_UNSUPPORTED);
+        CHECK(g_api->script_point_unregister(shvi_engine_hash("PLAYER_PED_ID"), TickFn, nullptr) == SHVI_E_UNSUPPORTED);
+    }
 
     // module_unregister removes scripts and callbacks of that owner.
     g_api->module_unregister(&owner);
@@ -583,6 +589,174 @@ static void TestGameHook() {
     CHECK(fake.live.empty());
 }
 
+// ---- ABI 1.17 script points: callbacks right after a game script's call to a native's handler
+static std::vector<std::string> g_seq;  // what ran, in order
+static void GameNotice(void*) { g_seq.push_back("game"); }  // the game's handler of the point native
+static void GameOther(void*) { g_seq.push_back("other"); }
+static const std::uint64_t kNotice = shvi_engine_hash("VI_NOTIFY_SCRIPT_FIELD_CHANGED");
+static const std::uint64_t kOther = shvi_engine_hash("OTHER_NATIVE");
+
+struct HandlerNatives final : NativeBackend {
+    std::uint64_t ret[4] = {};
+    void Begin(std::uint64_t) override {}
+    void Push(std::uint64_t) override {}
+    std::uint64_t* Call() override { return ret; }
+    bool Exists(std::uint64_t h) override { return Handler(h) != nullptr; }
+    void* Handler(std::uint64_t h) override {
+        return h == kNotice ? reinterpret_cast<void*>(&GameNotice) : h == kOther ? reinterpret_cast<void*>(&GameOther) : nullptr;
+    }
+};
+// Patches by remembering the detour; a "game script" calls a handler through Call, as the patched code would.
+struct PatchHooks final : HookBackend {
+    std::vector<std::pair<void*, void*>> live;  // target, detour
+    int hookRc = SHVI_OK;
+    int Hook(void* target, void* detour, void** original) override {
+        *original = target;  // the game's own code: here the handler itself
+        if (hookRc != SHVI_OK) return hookRc;
+        live.emplace_back(target, detour);
+        return SHVI_OK;
+    }
+    int Unhook(void* target) override {
+        live.erase(std::remove_if(live.begin(), live.end(), [target](auto& e) { return e.first == target; }), live.end());
+        return SHVI_OK;
+    }
+    bool Live(void* t) const {
+        return std::any_of(live.begin(), live.end(), [t](auto& e) { return e.first == t; });
+    }
+    void Call(void (*handler)(void*)) {
+        for (auto& e : live)
+            if (e.first == reinterpret_cast<void*>(handler)) return reinterpret_cast<void (*)(void*)>(e.second)(nullptr);
+        handler(nullptr);
+    }
+};
+static PatchHooks* g_patch = nullptr;
+static Host* g_pointHost = nullptr;
+static int g_pointCall = 1, g_pointFrames = 0;
+static void PointA(void* user) {
+    g_seq.push_back(user ? static_cast<const char*>(user) : "A");
+    const std::uint64_t args[3] = {1, 2, 3};
+    g_pointCall = g_api->game_call(reinterpret_cast<void*>(&AddThree), 0, args, 3, nullptr);  // allowed here
+    g_api->script_wait(100);  // not a fiber: does nothing
+}
+static void PointNested(void*) {
+    g_seq.push_back("nested");
+    g_patch->Call(&GameNotice);  // the plugin's own call: the game's handler runs, no callback again
+    g_pointHost->Frame();        // the tick never runs inside a script point
+}
+static void PointThrows(void*) {
+    g_seq.push_back("throws");
+    throw std::runtime_error("boom");
+}
+static void PointTick(void*) {
+    ++g_pointFrames;
+    g_patch->Call(&GameNotice);  // a tick's call is the plugin's: no script points
+}
+
+static void TestScriptPoints() {
+    g_lines.clear();
+    g_seq.clear();
+    HandlerNatives natives;
+    PatchHooks patch;
+    g_patch = &patch;
+    int ownerA = 0, ownerB = 0;
+    char second[] = "A2";
+    {
+        HostConfig cfg = Config(&natives);
+        cfg.hooks = &patch;
+        Host h(cfg);
+        g_pointHost = &h;
+        g_api = h.Api();
+        const shvi_api* api = g_api;
+
+        CHECK(api->script_point_register(&ownerA, kNotice, nullptr, nullptr) == SHVI_E_INVALID_ARG);
+        CHECK(api->script_point_register(&ownerA, shvi_engine_hash("NOT_A_SCRIPT_NATIVE"), PointA, nullptr) ==
+              SHVI_E_UNSUPPORTED);
+        CHECK(patch.live.empty());
+
+        // Before any point: a game call runs the handler only.
+        patch.Call(&GameNotice);
+        CHECK(g_seq == std::vector<std::string>{"game"});
+
+        // A point runs right after the game's handler, with game_call allowed.
+        CHECK(api->script_point_register(&ownerA, kNotice, PointA, nullptr) == SHVI_OK);
+        CHECK(patch.Live(reinterpret_cast<void*>(&GameNotice)));
+        CHECK(api->script_point_register(&ownerA, kNotice, PointA, nullptr) == SHVI_E_INVALID_ARG);  // same fn and user
+        CHECK(api->script_point_register(&ownerB, kNotice, PointA, second) == SHVI_OK);  // another user: another point
+        g_seq.clear();
+        patch.Call(&GameNotice);
+        CHECK((g_seq == std::vector<std::string>{"game", "A", "A2"}));
+        CHECK(g_pointCall == SHVI_OK);
+        // game_call outside any callback is still refused.
+        CHECK(api->game_call(reinterpret_cast<void*>(&AddThree), 0, nullptr, 0, nullptr) == SHVI_E_NOT_READY);
+
+        // The handler has a script point: game_hook on it is refused.
+        void* original = nullptr;
+        int det = 0;
+        CHECK(api->game_hook(&ownerA, reinterpret_cast<void*>(&GameNotice), &det, &original) == SHVI_E_FAILED);
+
+        // Calls the plugin makes from a tick do not reach a script point.
+        CHECK(api->tick_register(&ownerA, PointTick, nullptr) == SHVI_OK);
+        g_seq.clear();
+        h.Frame();
+        CHECK(g_pointFrames == 1 && (g_seq == std::vector<std::string>{"game"}));
+
+        // Inside a point: the plugin's own call to the same native, and a frame, run no plugin code.
+        CHECK(api->script_point_register(&ownerA, kOther, PointNested, nullptr) == SHVI_OK);
+        g_seq.clear();
+        patch.Call(&GameOther);
+        CHECK((g_seq == std::vector<std::string>{"other", "nested", "game"}));
+        CHECK(g_pointFrames == 1);
+
+        // unregister; the handler goes back to the game when its last point goes.
+        CHECK(api->script_point_unregister(kOther, PointNested, nullptr) == SHVI_OK);
+        CHECK(api->script_point_unregister(kOther, PointNested, nullptr) == SHVI_E_INVALID_ARG);
+        CHECK(!patch.Live(reinterpret_cast<void*>(&GameOther)));
+        CHECK(api->script_point_unregister(kOther, nullptr, nullptr) == SHVI_E_INVALID_ARG);
+
+        // module_unregister removes that plugin's points and leaves the others.
+        api->module_unregister(&ownerA);
+        g_seq.clear();
+        patch.Call(&GameNotice);
+        CHECK((g_seq == std::vector<std::string>{"game", "A2"}));
+
+        // A callback that throws is unregistered and logged; the others still run.
+        CHECK(api->script_point_register(&ownerB, kNotice, PointThrows, nullptr) == SHVI_OK);
+        g_seq.clear();
+        patch.Call(&GameNotice);
+        CHECK((g_seq == std::vector<std::string>{"game", "A2", "throws"}));
+        CHECK(Logged("threw: unregistered"));
+        g_seq.clear();
+        patch.Call(&GameNotice);
+        CHECK((g_seq == std::vector<std::string>{"game", "A2"}));
+
+        // A handler with a game_hook cannot take a script point; a hook the backend refuses registers nothing.
+        api->module_unregister(&ownerB);
+        CHECK(!patch.Live(reinterpret_cast<void*>(&GameNotice)));
+        CHECK(api->game_hook(&ownerA, reinterpret_cast<void*>(&GameOther), &det, &original) == SHVI_OK);
+        CHECK(api->script_point_register(&ownerB, kOther, PointA, nullptr) == SHVI_E_FAILED);
+        CHECK(api->game_unhook(reinterpret_cast<void*>(&GameOther)) == SHVI_OK);
+        patch.hookRc = SHVI_E_FAILED;
+        CHECK(api->script_point_register(&ownerB, kNotice, PointA, nullptr) == SHVI_E_FAILED);
+        patch.hookRc = SHVI_OK;
+        g_seq.clear();
+        patch.Call(&GameNotice);
+        CHECK((g_seq == std::vector<std::string>{"game"}));
+
+        // After the online guard latches no point runs and none can be added.
+        CHECK(api->script_point_register(&ownerB, kNotice, PointA, nullptr) == SHVI_OK);
+        h.Block("test");
+        g_seq.clear();
+        patch.Call(&GameNotice);
+        CHECK((g_seq == std::vector<std::string>{"game"}));
+        CHECK(api->script_point_register(&ownerB, kOther, PointA, nullptr) == SHVI_E_BLOCKED);
+        CHECK(patch.Live(reinterpret_cast<void*>(&GameNotice)));
+    }
+    // The host going unhooks every handler.
+    CHECK(patch.live.empty());
+    g_patch = nullptr;
+    g_pointHost = nullptr;
+}
+
 int main() {
     TestScheduler();
     TestHost();
@@ -596,6 +770,7 @@ int main() {
     TestGameTls();
     TestGameCode();
     TestGameHook();
+    TestScriptPoints();
     if (g_failures) {
         std::printf("%d check(s) failed\n", g_failures);
         return 1;

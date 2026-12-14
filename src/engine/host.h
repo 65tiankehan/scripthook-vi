@@ -31,6 +31,9 @@ public:
     // ABI 1.16 native_hash_from_id: the engine hash (as Begin takes it) of the native whose handler carries
     // `id`, or 0 when the platform's native table has none. Any thread. Default: no table.
     virtual std::uint64_t HashFromId(std::uint64_t /*id*/) { return 0; }
+    // ABI 1.17 script points: the handler the game's scripts call for `hash`, a void(void* context) function the
+    // host hooks through the HookBackend; nullptr when the platform has none (the default: no script points).
+    virtual void* Handler(std::uint64_t /*hash*/) { return nullptr; }
 };
 
 // A backend with nothing bound: every call returns zeros. The default until a platform has a
@@ -126,7 +129,8 @@ public:
     static Host* Current();
     const shvi_api* Api() const { return &api_; }
 
-    // Once per frame on the script thread: tick callbacks, then script fibers.
+    // Once per frame on the script thread: tick callbacks, then script fibers. Skipped while a script point runs
+    // on another thread (plugin code runs one piece at a time).
     void Frame();
     // Input from the platform (window messages, pad mapping); any thread.
     void Key(std::uint32_t vk, bool down);
@@ -150,6 +154,21 @@ private:
     struct Hooked { void* target; void* owner; };
     void RemoveHooks(void* owner);  // every hook of `owner`, or every hook when nullptr
 
+    // ABI 1.17 script points: one hooked handler per slot, never freed (a game thread may be in its detour).
+    // Slot fields change under hookMutex_; the callback lists also under pointMutex_.
+    struct PointEntry { void* owner; shvi_script_point_fn fn; void* user; };
+    struct PointSlot {
+        void* handler = nullptr;  // null: free
+        void* original = nullptr; // the backend's original, written before the patch goes live
+        bool live = false;        // hooked now
+        std::atomic<std::size_t> count{0};
+        std::vector<PointEntry> entries;
+    };
+    static constexpr int kMaxPointNatives = 16;
+    void RunPoints(PointSlot& slot);
+    void RemovePoints(void* owner);  // every script point of `owner`, or all when nullptr
+    void UnhookIdlePoints();         // under hookMutex_
+
     HostConfig cfg_;
     NullNatives nullNatives_;
     NativeBackend* natives_;
@@ -162,7 +181,10 @@ private:
     std::vector<Callback> ticks_, keys_;
     std::mutex hookMutex_;  // held across backend calls: one hook change at a time
     std::vector<Hooked> hooks_;
-    bool inTick_ = false;
+    PointSlot points_[kMaxPointNatives];
+    std::mutex pointMutex_;
+    std::atomic_flag pluginCode_ = ATOMIC_FLAG_INIT;  // held by Frame and by each script point run
+    bool inTick_ = false;  // a tick callback or script point runs: natives and game_call allowed
     void* loadingOwner_ = nullptr;
     bool warnedOffThread_ = false;
     std::uint64_t zero_[4] = {};

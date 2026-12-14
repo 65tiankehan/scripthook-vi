@@ -369,13 +369,26 @@ TEST(invoker_has_mapped_and_abi_1_5) {
     CHECK(offsetof(shvi_api, game_unhook) == offsetof(shvi_api, game_hook) + sizeof(void*));
     CHECK(offsetof(shvi_api, game_tls) == offsetof(shvi_api, game_unhook) + sizeof(void*));  // 1.15 follows
     CHECK(offsetof(shvi_api, native_hash_from_id) == offsetof(shvi_api, game_tls) + sizeof(void*));  // 1.16 follows
-    CHECK(SHVI_ABI_MINOR >= 16 && sizeof(shvi_api) == offsetof(shvi_api, native_hash_from_id) + sizeof(void*));
     {
         shvi_api h114{};
         h114.size = static_cast<std::uint32_t>(offsetof(shvi_api, game_tls));  // a host table of ABI 1.14 size
         CHECK(SHVI_API_HAS(&a, game_tls) && !SHVI_API_HAS(&h114, game_tls) && SHVI_API_HAS(&h114, game_unhook));
         shvi::api() = &h114;
         CHECK(shvi::game_tls() == nullptr);  // the C++ wrapper on an older host
+        shvi::api() = nullptr;
+    }
+    CHECK(offsetof(shvi_api, script_point_register) == offsetof(shvi_api, native_hash_from_id) + sizeof(void*));  // 1.17 follows
+    CHECK(offsetof(shvi_api, script_point_unregister) == offsetof(shvi_api, script_point_register) + sizeof(void*));
+    CHECK(SHVI_ABI_MINOR >= 17 && sizeof(shvi_api) == offsetof(shvi_api, script_point_unregister) + sizeof(void*));
+    {
+        shvi_api h116{};
+        h116.size = static_cast<std::uint32_t>(offsetof(shvi_api, script_point_register));  // a host table of ABI 1.16 size
+        CHECK(SHVI_API_HAS(&a, script_point_unregister) && !SHVI_API_HAS(&h116, script_point_register) &&
+              SHVI_API_HAS(&h116, native_hash_from_id));
+        shvi::api() = &h116;
+        shvi_script_point_fn fn = [](void*) {};
+        CHECK(shvi::script_point_register(1, fn) == SHVI_E_UNSUPPORTED);  // the C++ wrappers on an older host
+        CHECK(shvi::script_point_unregister(1, fn) == SHVI_E_UNSUPPORTED);
         shvi::api() = nullptr;
     }
     {

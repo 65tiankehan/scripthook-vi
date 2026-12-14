@@ -14,6 +14,20 @@
  * callback (a fiber the host runs on the game's script thread). Never call
  * them from shvi_plugin_load or from your own threads.
  *
+ * Where plugin code runs, and what it may call there:
+ *   script fiber (script_register)    natives, game_call, script_wait
+ *   tick callback (tick_register)     natives, game_call; no script_wait
+ *   script point (script_point_register, ABI 1.17)
+ *                                     natives, game_call; no script_wait
+ *   keyboard, present, game_hook detours, your own threads
+ *                                     no natives, no game_call
+ * Fibers and tick callbacks run once a frame, after the game's scripts
+ * ran (outside every script). A script point runs inside a game script's
+ * run, right after a native that script called, as that native's own
+ * handler does: use it for game work that must happen while scripts run.
+ * The host runs fibers, tick callbacks and script points one at a time,
+ * never two at once, even when the game runs scripts on several threads.
+ *
  * Scope: story mode / offline only. The host stops every script permanently
  * as soon as it detects an online session; plugins can't override that.
  */
@@ -61,7 +75,7 @@ extern "C" {
 #endif
 
 #define SHVI_ABI_MAJOR 1
-#define SHVI_ABI_MINOR 16
+#define SHVI_ABI_MINOR 17
 
 #define SHVI_OK               0
 #define SHVI_E_INVALID_ARG   -1
@@ -82,6 +96,7 @@ extern "C" {
 typedef void (*shvi_script_fn)(void* user);
 typedef void (*shvi_keyboard_fn)(uint32_t vk, int is_down, void* user);
 typedef void (*shvi_tick_fn)(void* user);
+typedef void (*shvi_script_point_fn)(void* user); /* ABI 1.17 */
 
 /* ABI 1.4: one D3D12 present, as the overlay sees it (DXGI/D3D12 pointers as void*
    so this header needs no DirectX headers). */
@@ -389,6 +404,33 @@ typedef struct shvi_api {
        answer does not change while the game runs. Any thread.
        Check SHVI_API_HAS(api, native_hash_from_id). */
     uint64_t  (*native_hash_from_id)(uint64_t id);
+    /* --- ABI 1.17 ------------------------------------------------------ */
+    /* A script point: `fn(user)` runs inside the game scripts' run, each time a game script calls the
+       native `native` (engine hash, as native_init takes it), right after the game's own handler of
+       that native returns. It runs on the thread that runs that script, in the same state the native's
+       handler ran in: some game code works only there (script UI notices, for example, which hang the
+       game's UI when sent from a tick callback). Calls plugins make (native_call, game_call, the
+       console) do not reach it.
+       In fn: natives, game_call and the other "script callbacks only" functions work; script_wait does
+       nothing (return instead); script contexts still open when fn returns are closed. Keep it short:
+       the game script waits for it.
+       It never runs while other plugin code runs (fibers, tick callbacks, another script point): a
+       game call that arrives then gets no callback (it is skipped, not queued). It runs only while
+       plugin scripts run (in play, online guard clear). A native that scripts call many times a frame
+       calls fn as often: return at once when there is nothing to do, and space out work yourself.
+       A callback that faults is unregistered and logged.
+       module: SHVI_THIS_MODULE; its script points are removed by module_unregister and when the plugin
+       is unloaded. The host hooks the native's handler for this, so a game_hook on the same handler
+       returns SHVI_E_FAILED (and a game_hook already there makes this SHVI_E_FAILED).
+       Returns SHVI_OK, SHVI_E_INVALID_ARG (null fn, or fn and user already registered for that native),
+       SHVI_E_UNSUPPORTED (not a script native of this build with a handler the host can hook, or a host
+       that cannot hook: the simulator, the PS5 runtime for now), SHVI_E_FAILED (the handler cannot be
+       hooked, or too many natives have script points), SHVI_E_BLOCKED.
+       script_point_unregister: SHVI_E_INVALID_ARG when fn and user are not registered for that native.
+       A callback already running finishes. Call both from shvi_plugin_load or a script, tick or
+       script point callback. Check SHVI_API_HAS(api, script_point_unregister). */
+    int       (*script_point_register)(void* module, uint64_t native, shvi_script_point_fn fn, void* user);
+    int       (*script_point_unregister)(uint64_t native, shvi_script_point_fn fn, void* user);
 } shvi_api;
 
 /* Plugin entry points (exported by the plugin with these exact C names). */

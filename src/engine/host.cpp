@@ -3,9 +3,11 @@
 #include "ped_create.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 #if defined(_WIN32)
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -214,6 +216,11 @@ struct HostAbi {
                 h.Log("game_hook %p: already hooked", target);
                 return SHVI_E_FAILED;
             }
+        for (const Host::PointSlot& p : h.points_)
+            if (p.handler == target && p.live) {
+                h.Log("game_hook %p: a script point hooks it", target);
+                return SHVI_E_FAILED;
+            }
         // The caller's own pointer: the backend sets it before the patch goes live, so the detour's first
         // call already finds the original.
         const int rc = h.cfg_.hooks->Hook(target, detour, original);
@@ -242,6 +249,101 @@ struct HostAbi {
         h.hooks_.erase(it);
         return SHVI_OK;
     }
+    // ABI 1.17 script points: the native backend names the handler, the hook backend patches it to one detour per
+    // slot, which calls the game's handler and then the slot's callbacks.
+    using PointHandler = void (*)(void*);
+    template <int I>
+    static void PointDetour(void* context) {
+        Host::PointSlot& s = H().points_[I];
+        reinterpret_cast<PointHandler>(s.original)(context);
+        if (s.count.load(std::memory_order_acquire)) H().RunPoints(s);
+    }
+    template <int... I>
+    static constexpr std::array<PointHandler, sizeof...(I)> PointDetours(std::integer_sequence<int, I...>) {
+        return {&PointDetour<I>...};
+    }
+    static PointHandler Detour(int slot) {
+        static constexpr auto detours = PointDetours(std::make_integer_sequence<int, Host::kMaxPointNatives>{});
+        return detours[static_cast<std::size_t>(slot)];
+    }
+    static int ScriptPointRegister(void* module, std::uint64_t native, shvi_script_point_fn fn, void* user) {
+        if (!g_host) return SHVI_E_NOT_READY;
+        Host& h = H();
+        if (!fn) return SHVI_E_INVALID_ARG;
+        if (h.Blocked()) return SHVI_E_BLOCKED;
+        if (!h.cfg_.hooks) return SHVI_E_UNSUPPORTED;
+        void* handler = h.natives_->Handler(native);
+        if (!handler) {
+            h.Log("script_point_register 0x%016llX: no script native handler", static_cast<unsigned long long>(native));
+            return SHVI_E_UNSUPPORTED;
+        }
+        const Host::PointEntry entry{h.OwnerOf(module), fn, user};
+        std::lock_guard lock(h.hookMutex_);
+        int index = -1, unused = -1;
+        for (int i = 0; i < Host::kMaxPointNatives; ++i) {
+            if (h.points_[i].handler == handler) index = i;
+            else if (!h.points_[i].handler && unused < 0) unused = i;
+        }
+        if (index < 0 || !h.points_[index].live)
+            for (const Host::Hooked& e : h.hooks_)
+                if (e.target == handler) {
+                    h.Log("script_point_register: handler %p has a game_hook", handler);
+                    return SHVI_E_FAILED;
+                }
+        if (index < 0) {
+            if (unused < 0) {
+                h.Log("script_point_register: script points on %d natives already", Host::kMaxPointNatives);
+                return SHVI_E_FAILED;
+            }
+            index = unused;
+            h.points_[index].handler = handler;
+        }
+        Host::PointSlot& s = h.points_[index];
+        {
+            std::lock_guard points(h.pointMutex_);
+            for (const Host::PointEntry& e : s.entries)
+                if (e.fn == fn && e.user == user) return SHVI_E_INVALID_ARG;
+            s.entries.push_back(entry);
+            s.count.store(s.entries.size(), std::memory_order_release);
+        }
+        if (!s.live) {
+            const int rc = h.cfg_.hooks->Hook(handler, reinterpret_cast<void*>(Detour(index)), &s.original);
+            if (rc != SHVI_OK) {
+                h.Log("script_point_register: hooking handler %p: %d", handler, rc);
+                std::lock_guard points(h.pointMutex_);
+                s.entries.pop_back();
+                s.count.store(s.entries.size(), std::memory_order_release);
+                if (s.entries.empty() && index == unused) s.handler = nullptr;  // never hooked: free again
+                return rc;
+            }
+            s.live = true;
+        }
+        return SHVI_OK;
+    }
+    static int ScriptPointUnregister(std::uint64_t native, shvi_script_point_fn fn, void* user) {
+        if (!g_host) return SHVI_E_NOT_READY;
+        Host& h = H();
+        if (!h.cfg_.hooks) return SHVI_E_UNSUPPORTED;
+        void* handler = fn ? h.natives_->Handler(native) : nullptr;
+        if (!handler) return SHVI_E_INVALID_ARG;
+        std::lock_guard lock(h.hookMutex_);
+        bool removed = false;
+        for (Host::PointSlot& s : h.points_) {
+            if (s.handler != handler) continue;
+            std::lock_guard points(h.pointMutex_);
+            for (auto it = s.entries.begin(); it != s.entries.end(); ++it)
+                if (it->fn == fn && it->user == user) {
+                    s.entries.erase(it);
+                    s.count.store(s.entries.size(), std::memory_order_release);
+                    removed = true;
+                    break;
+                }
+        }
+        if (!removed) return SHVI_E_INVALID_ARG;
+        h.UnhookIdlePoints();
+        return SHVI_OK;
+    }
+
     // ABI 1.12: create a ped through the script backend.
     static int PedCreate(std::uint64_t model, float x, float y, float z, float heading, std::uint32_t timeoutMs,
                          shvi_entity_ref* out) {
@@ -343,10 +445,13 @@ Host::Host(HostConfig cfg)
     api_.game_unhook = &HostAbi::GameUnhook;
     api_.game_tls = &HostAbi::GameTls;
     api_.native_hash_from_id = &HostAbi::NativeHashFromId;
+    api_.script_point_register = &HostAbi::ScriptPointRegister;
+    api_.script_point_unregister = &HostAbi::ScriptPointUnregister;
 }
 
 Host::~Host() {
     RemoveHooks(nullptr);  // the game must not keep jumping into plugins once the host is gone
+    RemovePoints(nullptr);
     if (g_host == this) g_host = nullptr;
 }
 
@@ -370,6 +475,11 @@ void* Host::OwnerOf(void* address) const {
 
 void Host::Frame() {
     if (Blocked()) return;
+    if (pluginCode_.test_and_set(std::memory_order_acquire)) return;  // a script point runs on another thread
+    struct Release {
+        std::atomic_flag& f;
+        ~Release() { f.clear(std::memory_order_release); }
+    } release{pluginCode_};
     std::vector<Callback> ticks;
     {
         std::lock_guard lock(cbMutex_);
@@ -416,11 +526,80 @@ void Host::RemoveHooks(void* owner) {
 
 void Host::RemoveOwner(void* owner) {
     RemoveHooks(owner);  // before the plugin's detours go away
+    RemovePoints(owner);
     scheduler_.RemoveOwner(owner);
     std::lock_guard lock(cbMutex_);
     auto gone = [owner](const Callback& c) { return c.owner == owner; };
     ticks_.erase(std::remove_if(ticks_.begin(), ticks_.end(), gone), ticks_.end());
     keys_.erase(std::remove_if(keys_.begin(), keys_.end(), gone), keys_.end());
+}
+
+// A game script called a native with script points. Plugin code runs one piece at a time: when the tick or another
+// point holds the turn (including a plugin's own call that reached this handler), this call gets no callbacks.
+void Host::RunPoints(PointSlot& s) {
+    if (Blocked() || pluginCode_.test_and_set(std::memory_order_acquire)) return;
+    struct Release {
+        std::atomic_flag& f;
+        ~Release() { f.clear(std::memory_order_release); }
+    } release{pluginCode_};
+    std::vector<PointEntry> run;
+    {
+        std::lock_guard lock(pointMutex_);
+        run = s.entries;
+    }
+    inTick_ = true;  // natives and game_call allowed, script_wait a no-op (not a fiber)
+    for (const PointEntry& e : run) {
+        {
+            std::lock_guard lock(pointMutex_);  // an earlier callback may have removed this one
+            bool still = false;
+            for (const PointEntry& x : s.entries) still |= x.fn == e.fn && x.user == e.user && x.owner == e.owner;
+            if (!still) continue;
+        }
+        bool threw = false;
+        try {
+            e.fn(e.user);
+        } catch (...) {
+            threw = true;
+        }
+        if (threw) {
+            Log("script point %p threw: unregistered", reinterpret_cast<void*>(e.fn));
+            std::lock_guard lock(pointMutex_);
+            auto it = std::find_if(s.entries.begin(), s.entries.end(), [&e](const PointEntry& x) {
+                return x.fn == e.fn && x.user == e.user && x.owner == e.owner;
+            });
+            if (it != s.entries.end()) s.entries.erase(it);
+            s.count.store(s.entries.size(), std::memory_order_release);
+        }
+        if (Blocked()) break;
+    }
+    inTick_ = false;
+}
+
+void Host::UnhookIdlePoints() {
+    if (!cfg_.hooks) return;
+    for (PointSlot& s : points_)
+        if (s.live && s.count.load(std::memory_order_acquire) == 0) {
+            const int rc = cfg_.hooks->Unhook(s.handler);
+            if (rc != SHVI_OK) Log("script point: unhooking handler %p: %d; it stays hooked", s.handler, rc);
+            else s.live = false;  // the slot keeps its handler: a game thread may still be in its detour
+        }
+}
+
+void Host::RemovePoints(void* owner) {
+    std::lock_guard lock(hookMutex_);
+    {
+        std::lock_guard points(pointMutex_);
+        for (PointSlot& s : points_) {
+            if (owner)
+                s.entries.erase(std::remove_if(s.entries.begin(), s.entries.end(),
+                                               [owner](const PointEntry& e) { return e.owner == owner; }),
+                                s.entries.end());
+            else
+                s.entries.clear();
+            s.count.store(s.entries.size(), std::memory_order_release);
+        }
+    }
+    UnhookIdlePoints();
 }
 
 }  // namespace shvi::engine

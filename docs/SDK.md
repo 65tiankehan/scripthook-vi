@@ -288,9 +288,45 @@ if (hash && shvi::native_exists(hash)) { /* call it with native_init / invoke */
 - A non-zero hash is not a promise: a handler that moved in this build is not bound. Ask `native_exists`.
 - Any thread. The answer does not change while the game runs: map at load and keep the hash.
 
+## Script points (ABI 1.17)
+
+Script fibers and tick callbacks run once a frame, after the game's scripts ran. Some game work only behaves while
+the scripts run: script UI field-changed notices sent from a tick hang the game's UI (the watchdog ends the game
+about 30 s later), while the same calls made right after a game script's call to a native work. A script point runs
+your callback there.
+
+```cpp
+// fn runs right after each call a game script makes to the native, on that script's thread.
+static void UiWork(void*) {
+    if (!g_dirty.exchange(false)) return;      // nothing to do: return at once
+    shvi::game_call(g_notify, 0, args, 1);      // natives and game_call work here
+}
+shvi::script_point_register(shvi_engine_hash("VI_NOTIFY_SCRIPT_FIELD_CHANGED"), &UiWork);
+```
+
+- `native` is an engine hash, as `native_init` takes it. It must be a script native of the running build; anything
+  else is `SHVI_E_UNSUPPORTED`. Pick a native the game's scripts call while the state you need holds (a UI native
+  for UI work).
+- The callback runs after the game's own handler returns, on whichever thread runs that script. Natives,
+  `game_call` and the other script-callback functions work; `script_wait` does nothing. Script contexts left open
+  are closed when it returns.
+- Only a game script's call triggers it. Calls a plugin makes (from a fiber, a tick, another script point, the
+  console) do not.
+- Plugin code runs one piece at a time: fibers, tick callbacks and script points never run at once, even though the
+  game runs scripts on several threads. A game call that arrives while other plugin code runs gets no callback; it is
+  skipped, not queued, so the next call runs it.
+- It runs on every such call, possibly many times a frame. Return at once when there is nothing to do, and space
+  out heavier work yourself.
+- A callback that faults is unregistered and logged. `script_point_unregister(native, fn, user)` removes one;
+  `module_unregister` and a plugin reload remove all of the plugin's.
+- The host hooks the native's handler for this: `game_hook` on the same handler returns `SHVI_E_FAILED` (on PC for
+  the rest of the session), and a handler with a `game_hook` cannot take a script point. Script points cover 16
+  natives at most.
+- `SHVI_E_UNSUPPORTED` in the simulator and on PS5 for now (the PS5 runtime gives the host no native handlers yet).
+
 ## ABI and versions
 
-`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.16 in this SDK). Every release ships an
+`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.17 in this SDK). Every release ships an
 SDK, `shvi-sdk-<version>.tar.gz` / `.zip`. The shvi CLI repository (modpapi/shvi) builds a mod from every template
 against it. `shvi/version.h` (`SHVI_SDK_VERSION_STRING`, included by `shvi.h`) and the
 archive's `VERSION` and `ABI` files say which release you have. The CLI is released separately

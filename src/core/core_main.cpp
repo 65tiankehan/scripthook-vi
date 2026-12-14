@@ -52,6 +52,8 @@
 #include <MinHook.h>
 #include <windows.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -63,6 +65,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace shvi {
@@ -121,6 +124,17 @@ struct Core {
 Core* g = nullptr;
 alignas(16) std::uint64_t g_zero[4] = {};
 thread_local bool t_inTickCallback = false;  // natives allowed, WAIT not
+// Plugin code runs one piece at a time (shvi.h): the tick (fibers, tick callbacks, the console) and each script
+// point hold this while they run. Script points run on whichever thread runs the game script that called their
+// native, so they can come at the same time as the tick: whoever finds it held skips its turn.
+std::atomic_flag g_pluginCode = ATOMIC_FLAG_INIT;
+struct PluginCodeTurn {
+    bool held = !g_pluginCode.test_and_set(std::memory_order_acquire);
+    ~PluginCodeTurn() {
+        if (held) g_pluginCode.clear(std::memory_order_release);
+    }
+};
+std::atomic<bool> g_pluginsRun{false};  // the tick's last word on the ready gate and the guard, for script points
 using BenchmarkPostPhysicsCallback = void (*)();
 std::atomic<BenchmarkPostPhysicsCallback> benchmarkPostPhysics{};
 std::atomic<void*> benchmarkPostPhysicsOwner{};  // module that holds the callback, cleared when it unregisters
@@ -200,7 +214,12 @@ void OverlayOffForLatch() {
 void ReloadChangedPlugins();  // hot reload, below
 
 void OnTick() {  // game script thread, once per frame
-    if (!g || g->guard.Latched()) return;
+    if (!g || g->guard.Latched()) {
+        g_pluginsRun.store(false, std::memory_order_release);
+        return;
+    }
+    PluginCodeTurn turn;
+    if (!turn.held) return;  // a script point runs on another thread: tick on the next call
     trace::OursScope ours;  // every native call from here on is the hook's or a plugin's: not traced
 
     // Cheap periodic re-check: an anti-cheat client that shows up later latches us.
@@ -213,6 +232,7 @@ void OnTick() {  // game script thread, once per frame
     }
     if (!g->guard.Latched()) g->guard.Report(g->profile->QueryMode(*g->invoker));
     if (g->guard.Latched()) {
+        g_pluginsRun.store(false, std::memory_order_release);
         g->scheduler.KillAll();
         g->scheduler.Tick();  // reaps the fibers
         OverlayOffForLatch();  // the guard just latched: the menu vanishes, the overlay goes inert
@@ -221,6 +241,7 @@ void OnTick() {  // game script thread, once per frame
     // Before any plugin code runs this tick: no fiber, tick callback or draw item is in use here.
     if (g->hot.on) ReloadChangedPlugins();
     bool open = g->ready.Update(g->profile->GameReady(), g->guard.Allowed());
+    g_pluginsRun.store(open, std::memory_order_release);
     if (g->ready.Changed())
         SHVI_LOG("game-ready gate %s", open ? "open: plugins run" : "closed: plugins paused");
     if (!open) {
@@ -272,6 +293,7 @@ void OnTick() {  // game script thread, once per frame
 // ------------------------------------------------------------------ C ABI
 void RemovePresentOwner(HMODULE owner);  // ABI 1.4, below
 int RemoveGameHooks(void* target, void* owner);  // ABI 1.14, below
+void RemoveScriptPoints(void* owner);             // ABI 1.17, below
 HMODULE ModuleOf(const void* address);    // below
 // Plugins pass SHVI_THIS_MODULE: &__ImageBase, or (SDK >= the multi-platform SDK) a per-module
 // anchor inside the image. Both name the same owner once mapped to the containing module.
@@ -298,6 +320,7 @@ void ApiModuleUnregister(void* module) {
     g->keys.RemoveOwner(module);
     RemovePresentOwner(static_cast<HMODULE>(module));
     if (module) RemoveGameHooks(nullptr, module);  // before the plugin's detours go away
+    if (module) RemoveScriptPoints(module);
     overlay::TextureFreeOwner(module);  // GPU memory goes once the frames that may draw them are done
     // The post-physics callback is a raw pointer into the plugin: drop it before the plugin goes away.
     if (module && benchmarkPostPhysicsOwner.load(std::memory_order_acquire) == module) {
@@ -707,6 +730,200 @@ int ApiGameUnhook(void* target) {
     return RemoveGameHooks(target, nullptr) ? SHVI_OK : SHVI_E_INVALID_ARG;
 }
 
+// ABI 1.17 script points. A native's handler gets a MinHook detour (one per handler, kMaxPointNatives at most) that
+// calls the game's handler, then the plugin callbacks registered for that native, when a game script made the call.
+// Slots are never freed and a hook is only disabled when its last callback goes: a game thread may still be inside
+// the detour or the trampoline. Slot fields change under g_hooksMu (with game_hook's MinHook calls); the callback
+// lists also under g_pointsMu, which the detours take to copy them.
+using PointHandler = void (*)(void*);
+struct PointEntry {
+    void* owner;
+    shvi_script_point_fn fn;
+    void* user;
+};
+struct PointSlot {
+    void* handler = nullptr;               // the hooked handler; null: free slot
+    PointHandler original = nullptr;       // MinHook's trampoline, set before the hook is enabled
+    bool enabled = false;
+    std::atomic<std::size_t> count{0};     // callbacks registered: the detour's fast path
+    std::vector<PointEntry> entries;
+};
+constexpr int kMaxPointNatives = 16;
+PointSlot g_points[kMaxPointNatives];
+std::mutex g_pointsMu;
+
+bool SehRunPoint(shvi_script_point_fn fn, void* user, DWORD* code) {
+    __try {
+        fn(user);
+        return true;
+    } __except ((*code = GetExceptionCode()), EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool DropPoint(PointSlot& s, const PointEntry& e) {  // under g_pointsMu; false when it was not there
+    for (auto it = s.entries.begin(); it != s.entries.end(); ++it)
+        if (it->fn == e.fn && it->user == e.user && it->owner == e.owner) {
+            s.entries.erase(it);
+            s.count.store(s.entries.size(), std::memory_order_release);
+            return true;
+        }
+    return false;
+}
+
+void RunScriptPoints(PointSlot& s) {
+    // A game script's call only: the plugin's own calls come while it holds the turn (tick, other points).
+    if (!g || !g_pluginsRun.load(std::memory_order_acquire) || g->guard.Latched()) return;
+    if (t_inTickCallback || FiberScheduler::InScript() || trace::Ours()) return;
+    PluginCodeTurn turn;
+    if (!turn.held) return;  // other plugin code runs now: this call is skipped, not queued
+    std::vector<PointEntry> run;
+    {
+        std::lock_guard<std::mutex> lock(g_pointsMu);
+        run = s.entries;
+    }
+    trace::OursScope ours;
+    t_inTickCallback = true;  // natives and game_call allowed, WAIT ignored, as in a tick callback
+    for (const PointEntry& e : run) {
+        {
+            std::lock_guard<std::mutex> lock(g_pointsMu);  // an earlier callback may have removed this one
+            bool still = false;
+            for (const PointEntry& x : s.entries) still |= x.fn == e.fn && x.user == e.user && x.owner == e.owner;
+            if (!still) continue;
+        }
+        DWORD code = 0;
+        if (!SehRunPoint(e.fn, e.user, &code)) {
+            SHVI_LOG("script point %p faulted (0x%08lX): unregistered", reinterpret_cast<void*>(e.fn),
+                     static_cast<unsigned long>(code));
+            std::lock_guard<std::mutex> lock(g_pointsMu);
+            DropPoint(s, e);  // the hook stays enabled; the detour passes calls straight through
+        }
+        if (g->guard.Latched()) break;
+    }
+    t_inTickCallback = false;
+    if (g->profile) g->profile->EndScriptContexts();  // contexts a callback left open
+}
+
+template <int I>
+void PointDetour(void* context) {
+    PointSlot& s = g_points[I];
+    s.original(context);
+    if (s.count.load(std::memory_order_acquire)) RunScriptPoints(s);
+}
+template <int... I>
+constexpr std::array<PointHandler, sizeof...(I)> PointDetours(std::integer_sequence<int, I...>) {
+    return {&PointDetour<I>...};
+}
+constexpr auto kPointDetours = PointDetours(std::make_integer_sequence<int, kMaxPointNatives>{});
+
+void* PointHandlerOf(std::uint64_t native) {  // VI script natives only: their handler takes the native context
+    NativeTarget t = g->profile->FindTarget(native);
+    return t.thunk == &detail::ViNativeThunk ? t.fn : nullptr;
+}
+
+int ApiScriptPointRegister(void* module, std::uint64_t native, shvi_script_point_fn fn, void* user) {
+    if (!g || !g->profile || !fn) return SHVI_E_INVALID_ARG;
+    if (g->guard.Latched()) return SHVI_E_BLOCKED;
+    void* handler = PointHandlerOf(native);
+    if (!handler) {
+        SHVI_LOG("script_point_register 0x%016llX: not a script native of this build", static_cast<unsigned long long>(native));
+        return SHVI_E_UNSUPPORTED;
+    }
+    const PointEntry entry{OwnerOf(module), fn, user};
+    std::lock_guard<std::mutex> hooks(g_hooksMu);
+    PointSlot* slot = nullptr;
+    int unused = -1;  // the first free slot
+    for (int i = 0; i < kMaxPointNatives; ++i) {
+        if (g_points[i].handler == handler) slot = &g_points[i];
+        else if (!g_points[i].handler && unused < 0) unused = i;
+    }
+    if (slot) {
+        std::lock_guard<std::mutex> lock(g_pointsMu);
+        for (const PointEntry& x : slot->entries)
+            if (x.fn == fn && x.user == user) return SHVI_E_INVALID_ARG;
+    } else {
+        if (unused < 0) {
+            SHVI_LOG("script_point_register: script points on %d natives already", kMaxPointNatives);
+            return SHVI_E_FAILED;
+        }
+        const MH_STATUS init = MH_Initialize();
+        if (init != MH_OK && init != MH_ERROR_ALREADY_INITIALIZED) return SHVI_E_UNSUPPORTED;
+        void* original = nullptr;
+        const MH_STATUS st = MH_CreateHook(handler, reinterpret_cast<void*>(kPointDetours[unused]), &original);
+        if (st != MH_OK) {  // a game_hook on it already, or a prologue MinHook cannot move
+            SHVI_LOG("script_point_register 0x%016llX: handler %p: %s", static_cast<unsigned long long>(native), handler,
+                     MH_StatusToString(st));
+            return SHVI_E_FAILED;
+        }
+        slot = &g_points[unused];
+        slot->original = reinterpret_cast<PointHandler>(original);
+        slot->handler = handler;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_pointsMu);
+        slot->entries.push_back(entry);
+        slot->count.store(slot->entries.size(), std::memory_order_release);
+    }
+    if (!slot->enabled) {
+        const MH_STATUS st = MH_EnableHook(slot->handler);
+        if (st != MH_OK) {
+            SHVI_LOG("script_point_register 0x%016llX: enabling the hook: %s", static_cast<unsigned long long>(native),
+                     MH_StatusToString(st));
+            std::lock_guard<std::mutex> lock(g_pointsMu);
+            DropPoint(*slot, entry);
+            return SHVI_E_FAILED;
+        }
+        slot->enabled = true;
+        SHVI_LOG("script point on 0x%016llX (handler %p)", static_cast<unsigned long long>(native), slot->handler);
+    }
+    return SHVI_OK;
+}
+
+// Under g_hooksMu: a slot whose last callback went stops calling the detour's checks.
+void DisableIdlePoints() {
+    for (PointSlot& s : g_points)
+        if (s.handler && s.enabled && s.count.load(std::memory_order_acquire) == 0) {
+            MH_DisableHook(s.handler);
+            s.enabled = false;
+        }
+}
+
+int ApiScriptPointUnregister(std::uint64_t native, shvi_script_point_fn fn, void* user) {
+    if (!g || !g->profile || !fn) return SHVI_E_INVALID_ARG;
+    void* handler = PointHandlerOf(native);
+    if (!handler) return SHVI_E_INVALID_ARG;
+    std::lock_guard<std::mutex> hooks(g_hooksMu);
+    bool removed = false;
+    for (PointSlot& s : g_points) {
+        if (s.handler != handler) continue;
+        std::lock_guard<std::mutex> lock(g_pointsMu);
+        for (auto it = s.entries.begin(); it != s.entries.end(); ++it)
+            if (it->fn == fn && it->user == user) {
+                s.entries.erase(it);
+                s.count.store(s.entries.size(), std::memory_order_release);
+                removed = true;
+                break;
+            }
+    }
+    if (!removed) return SHVI_E_INVALID_ARG;
+    DisableIdlePoints();
+    return SHVI_OK;
+}
+
+void RemoveScriptPoints(void* owner) {
+    std::lock_guard<std::mutex> hooks(g_hooksMu);
+    {
+        std::lock_guard<std::mutex> lock(g_pointsMu);
+        for (PointSlot& s : g_points) {
+            const auto end = std::remove_if(s.entries.begin(), s.entries.end(),
+                                            [owner](const PointEntry& e) { return e.owner == owner; });
+            s.entries.erase(end, s.entries.end());
+            s.count.store(s.entries.size(), std::memory_order_release);
+        }
+    }
+    DisableIdlePoints();
+}
+
 // ABI 1.4: each plugin registration is its own overlay callback (a trampoline with
 // {fn, user} as its user pointer), so a faulting plugin is dropped alone. Entries
 // are never freed: a present in flight on this thread may still hold one.
@@ -806,6 +1023,7 @@ const shvi_api g_api = {
     ApiGameFind, ApiGameCall, ApiGameHook, ApiGameUnhook,                      // 1.14
     ApiGameTls,                                                                // 1.15
     ApiNativeHashFromId,                                                       // 1.16
+    ApiScriptPointRegister, ApiScriptPointUnregister,                          // 1.17
 };
 
 // ------------------------------------------------------------------ startup
@@ -1441,6 +1659,8 @@ void RunBenchmarkPostPhysicsCallback() {
     const auto callback = benchmarkPostPhysics.load(std::memory_order_acquire);
     if (!callback || !g || !g->ready.Open() || !g->guard.Allowed()) return;
     if (t_inTickCallback || FiberScheduler::InScript()) return;
+    PluginCodeTurn turn;  // not while the tick or a script point runs
+    if (!turn.held) return;
     struct CallbackGuard {
         CallbackGuard() { t_inTickCallback = true; }
         ~CallbackGuard() { t_inTickCallback = false; }
