@@ -103,4 +103,9 @@ NativeBindReport BindNativeTable(const NativeTable& t, std::uint32_t build, std:
     return r;
 }
 
+NativeIdIndex::NativeIdIndex(const NativeTable& t) {
+    map_.reserve(t.natives.size());
+    for (const auto& n : t.natives) map_.emplace(n.id, EngineHash(n.name));  // emplace keeps the first
+}
+
 }  // namespace shvi

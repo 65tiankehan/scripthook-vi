@@ -264,9 +264,33 @@ if (tls) { std::uint32_t heap; std::memcpy(&heap, tls + 5208, 4); }
 - `nullptr` where the host does not know how the build reads its TLS (the simulator, PS5 today, a build whose
   profile did not find the read), on hosts older than ABI 1.15, and once the online guard has latched.
 
+## Native ids and engine hashes (ABI 1.16)
+
+A native has two 64-bit numbers, and `native_init` takes only one of them:
+
+| | Example (PLAYER_PED_ID) | Where you see it |
+|---|---|---|
+| **Engine hash** | `0x56490000FA92E226` | What `native_init`, `native_exists` and `script_native_task` take: `shvi_engine_hash("NAME")`, `shvi::sdk::EngineHash("NAME")`. The generated wrappers use it. |
+| **Handler id** | `0x6471F11FF69D8A77` | The id the native's handler carries in the game's code: `"id"` in `nativedb/db/<build>/native_table_full.json`, the native console and tracer, tables made from the NativeDB. |
+
+Passing a handler id to `native_init` calls nothing, and `native_exists` says 0. The engine hash follows the
+native's name, which can change when the NativeDB names a native (an unnamed one is `_0x<id>`); the handler id
+does not. A mod that keeps a table of ids maps each one once:
+
+```cpp
+std::uint64_t hash = shvi::native_hash_from_id(0x6471F11FF69D8A77ull);  // 0x56490000FA92E226
+if (hash && shvi::native_exists(hash)) { /* call it with native_init / invoke */ }
+```
+
+- `native_hash_from_id` answers from the native table the player installed for the running build
+  (`shvi\natives\<PE timestamp>.json`). It returns 0 for an id that table does not list, when no table is
+  installed, on hosts older than ABI 1.16, in the simulator, and on PS5 until its runtime has a native table.
+- A non-zero hash is not a promise: a handler that moved in this build is not bound. Ask `native_exists`.
+- Any thread. The answer does not change while the game runs: map at load and keep the hash.
+
 ## ABI and versions
 
-`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.15 in this SDK). Every release ships an
+`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.16 in this SDK). Every release ships an
 SDK, `shvi-sdk-<version>.tar.gz` / `.zip`. The shvi CLI repository (modpapi/shvi) builds a mod from every template
 against it. `shvi/version.h` (`SHVI_SDK_VERSION_STRING`, included by `shvi.h`) and the
 archive's `VERSION` and `ABI` files say which release you have. The CLI is released separately

@@ -368,13 +368,23 @@ TEST(invoker_has_mapped_and_abi_1_5) {
     CHECK(offsetof(shvi_api, game_hook) == offsetof(shvi_api, game_call) + sizeof(void*));
     CHECK(offsetof(shvi_api, game_unhook) == offsetof(shvi_api, game_hook) + sizeof(void*));
     CHECK(offsetof(shvi_api, game_tls) == offsetof(shvi_api, game_unhook) + sizeof(void*));  // 1.15 follows
-    CHECK(SHVI_ABI_MINOR >= 15 && sizeof(shvi_api) == offsetof(shvi_api, game_tls) + sizeof(void*));
+    CHECK(offsetof(shvi_api, native_hash_from_id) == offsetof(shvi_api, game_tls) + sizeof(void*));  // 1.16 follows
+    CHECK(SHVI_ABI_MINOR >= 16 && sizeof(shvi_api) == offsetof(shvi_api, native_hash_from_id) + sizeof(void*));
     {
         shvi_api h114{};
         h114.size = static_cast<std::uint32_t>(offsetof(shvi_api, game_tls));  // a host table of ABI 1.14 size
         CHECK(SHVI_API_HAS(&a, game_tls) && !SHVI_API_HAS(&h114, game_tls) && SHVI_API_HAS(&h114, game_unhook));
         shvi::api() = &h114;
         CHECK(shvi::game_tls() == nullptr);  // the C++ wrapper on an older host
+        shvi::api() = nullptr;
+    }
+    {
+        shvi_api h115{};
+        h115.size = static_cast<std::uint32_t>(offsetof(shvi_api, native_hash_from_id));  // a host table of ABI 1.15 size
+        CHECK(SHVI_API_HAS(&a, native_hash_from_id) && !SHVI_API_HAS(&h115, native_hash_from_id) &&
+              SHVI_API_HAS(&h115, game_tls));
+        shvi::api() = &h115;
+        CHECK(shvi::native_hash_from_id(0x6471F11FF69D8A77ull) == 0);  // the C++ wrapper on an older host
         shvi::api() = nullptr;
     }
     {
@@ -2063,6 +2073,30 @@ TEST(native_table_parses_the_shipped_crossmap) {
         withParams += !n.params.empty() || n.args == 0;
     }
     CHECK(t.natives.size() >= 40 && denied == 2 && withParams == t.natives.size());
+}
+
+// ABI 1.15 native_hash_from_id: a handler id (what console tools and NativeDB tables give) -> the engine hash
+// native_init takes. Every table entry maps, bound or not; an unknown id is 0; the first of two entries wins.
+TEST(native_id_index_maps_handler_ids_to_engine_hashes) {
+    NativeTable t;
+    std::string err;
+    CHECK(LoadNativeTableFile(L"" SHVI_SOURCE_DIR_W L"/crossmap/gta6_xbox_1.0.2.1.json", &t, &err));
+    NativeIdIndex ids(t);
+    CHECK(ids.size() == t.natives.size());
+    CHECK(ids.EngineHashOf(0x6471F11FF69D8A77ull) == 0x56490000FA92E226ull);  // PLAYER_PED_ID, the example in shvi.h
+    CHECK(EngineHash("PLAYER_PED_ID") == 0x56490000FA92E226ull);
+    for (const auto& n : t.natives) CHECK(ids.EngineHashOf(n.id) == EngineHash(n.name));
+    CHECK(ids.EngineHashOf(0x56490000FA92E226ull) == 0);  // an engine hash is not an id
+    CHECK(ids.EngineHashOf(0) == 0);
+
+    NativeTable two;
+    const char* text = R"({"build": {"pe_timestamp": 1},
+      "natives": {"FIRST": {"rva": "0x100", "id": "0x42"}, "SECOND": {"rva": "0x200", "id": "0x42"},
+                  "DENIED": {"rva": "0x300", "id": "0x43", "deny": true}}})";
+    CHECK(ParseNativeTable(text, &two, &err));
+    NativeIdIndex dup(two);
+    CHECK(dup.size() == 2 && dup.EngineHashOf(0x42) == EngineHash("FIRST") && dup.EngineHashOf(0x43) == EngineHash("DENIED"));
+    CHECK(NativeIdIndex().EngineHashOf(0x42) == 0);
 }
 
 // ------------------------------------------------------------------ trampolines (T2.9)

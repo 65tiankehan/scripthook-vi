@@ -28,6 +28,9 @@ public:
     virtual void Push(std::uint64_t value) = 0;
     virtual std::uint64_t* Call() = 0;  // return slots, valid until the next Begin
     virtual bool Exists(std::uint64_t hash) = 0;
+    // ABI 1.16 native_hash_from_id: the engine hash (as Begin takes it) of the native whose handler carries
+    // `id`, or 0 when the platform's native table has none. Any thread. Default: no table.
+    virtual std::uint64_t HashFromId(std::uint64_t /*id*/) { return 0; }
 };
 
 // A backend with nothing bound: every call returns zeros. The default until a platform has a

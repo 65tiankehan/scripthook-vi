@@ -83,6 +83,7 @@ struct HostAbi {
         return h.natives_->Call();
     }
     static int NativeExists(std::uint64_t hash) { return g_host && H().natives_->Exists(hash) ? 1 : 0; }
+    static std::uint64_t NativeHashFromId(std::uint64_t id) { return g_host ? H().natives_->HashFromId(id) : 0; }
 
     static std::uint64_t* GlobalPtr(std::int32_t) { return nullptr; }
 
@@ -341,6 +342,7 @@ Host::Host(HostConfig cfg)
     api_.game_hook = &HostAbi::GameHook;
     api_.game_unhook = &HostAbi::GameUnhook;
     api_.game_tls = &HostAbi::GameTls;
+    api_.native_hash_from_id = &HostAbi::NativeHashFromId;
 }
 
 Host::~Host() {

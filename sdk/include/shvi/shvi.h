@@ -61,7 +61,7 @@ extern "C" {
 #endif
 
 #define SHVI_ABI_MAJOR 1
-#define SHVI_ABI_MINOR 15
+#define SHVI_ABI_MINOR 16
 
 #define SHVI_OK               0
 #define SHVI_E_INVALID_ARG   -1
@@ -123,7 +123,18 @@ typedef struct shvi_api {
     void (*script_wait)(uint32_t ms);
 
     /* Native invocation, ScriptHookV-style. native_call returns a pointer to
-       the return slots (valid until the next native_init). */
+       the return slots (valid until the next native_init).
+
+       `hash` is the ENGINE HASH a native is bound under, shvi_engine_hash(NAME)
+       (below), not the 64-bit id the native's handler carries. Console tools
+       and NativeDB tables give the handler id ("id" in
+       nativedb/db/<build>/native_table_full.json); passed here, it finds nothing
+       and native_exists says 0. PLAYER_PED_ID, for example, has handler id
+       0x6471F11FF69D8A77 and engine hash 0x56490000FA92E226. The id stays with
+       the native; the engine hash follows its name, which can change when the
+       NativeDB names a native (an unnamed one is "_0x<id>"). To call by id,
+       map it with native_hash_from_id (ABI 1.16). The same holds for
+       native_exists and script_native_task. */
     void      (*native_init)(uint64_t hash);
     void      (*native_push64)(uint64_t value);
     uint64_t* (*native_call)(void);
@@ -369,6 +380,15 @@ typedef struct shvi_api {
        read), and once the online guard latched. Offsets into the block belong to one game build: check
        game_build. Check SHVI_API_HAS(api, game_tls). */
     void*     (*game_tls)(void);
+    /* --- ABI 1.16 ------------------------------------------------------ */
+    /* The engine hash (what native_init, native_exists and script_native_task take) of the native whose
+       handler carries the 64-bit id `id` (the id console tools and NativeDB tables give; see native_init).
+       0 when the running build's native table has no native with that id: an unknown id, another build's
+       table, or no table installed. A non-zero hash is not a promise the native is callable: ask
+       native_exists (a handler that moved in this build is not bound). Map once and keep the hash; the
+       answer does not change while the game runs. Any thread.
+       Check SHVI_API_HAS(api, native_hash_from_id). */
+    uint64_t  (*native_hash_from_id)(uint64_t id);
 } shvi_api;
 
 /* Plugin entry points (exported by the plugin with these exact C names). */

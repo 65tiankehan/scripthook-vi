@@ -100,6 +100,9 @@ public:
         return ret;
     }
     bool Exists(std::uint64_t h) override { return h == shvi_engine_hash("PLAYER_PED_ID"); }
+    std::uint64_t HashFromId(std::uint64_t id) override {
+        return id == 0x6471F11FF69D8A77ull ? shvi_engine_hash("PLAYER_PED_ID") : 0;
+    }
 };
 
 static const shvi_api* g_api;
@@ -128,6 +131,11 @@ static void TestHost() {
     CHECK(g_api->abi_major == SHVI_ABI_MAJOR);
     CHECK(g_api->native_exists(shvi_engine_hash("PLAYER_PED_ID")) == 1);
     CHECK(g_api->native_exists(shvi_engine_hash("NOPE")) == 0);
+    // ABI 1.16: a handler id goes through the backend's table; native_exists does not take ids.
+    CHECK(SHVI_API_HAS(g_api, native_hash_from_id));
+    CHECK(g_api->native_hash_from_id(0x6471F11FF69D8A77ull) == 0x56490000FA92E226ull);
+    CHECK(g_api->native_hash_from_id(0x1234) == 0);
+    CHECK(g_api->native_exists(0x6471F11FF69D8A77ull) == 0);
 
     // Outside a script, native_call is refused with zeros and does not reach the backend.
     g_api->native_init(1);
@@ -372,6 +380,7 @@ static void TestPedCreateFailures() {
     cfg.scripts = &scripts;
     Host h(cfg);
     g_api = h.Api();
+    CHECK(g_api->native_hash_from_id(0x6471F11FF69D8A77ull) == 0);  // no native backend: no table, no ids
 
     // Task with no reference is a failure.
     int owner = 0;

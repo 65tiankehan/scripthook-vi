@@ -119,6 +119,12 @@ inline bool native_exists(std::uint64_t hash) {
     return SHVI_API_HAS(a, native_exists) && a->native_exists(hash) != 0;
 }
 inline bool native_exists(std::string_view name) { return native_exists(sdk::EngineHash(name)); }
+// ABI 1.16: the engine hash native_init takes for a native's handler id (0x6471F11FF69D8A77 -> PLAYER_PED_ID's
+// 0x56490000FA92E226), or 0 when the running build's table has no such id, and on older hosts.
+inline std::uint64_t native_hash_from_id(std::uint64_t id) {
+    const shvi_api* a = api();
+    return a && SHVI_API_HAS(a, native_hash_from_id) && a->native_hash_from_id ? a->native_hash_from_id(id) : 0;
+}
 
 // ABI 1.6: call a function of a linked script program. SHVI_E_UNSUPPORTED on older hosts.
 inline int script_function_call(std::uint32_t program, std::uint32_t offset, const std::uint64_t* args, std::uint32_t argc,

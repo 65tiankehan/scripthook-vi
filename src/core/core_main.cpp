@@ -38,6 +38,7 @@
 #include "input_block.h"
 #include "invoker.h"
 #include "log.h"
+#include "native_table.h"
 #include "online_guard.h"
 #include "ped_create.h"
 #include "title_finder.h"
@@ -96,6 +97,7 @@ struct Core {
     OnlineGuard guard;
     Crossmap crossmap;
     Denylist denylist;
+    NativeIdIndex nativeIds;                   // ABI 1.16 native_hash_from_id; built before plugins load, then read-only
     CallbackList<> tickCallbacks;              // ABI 1.1 tick_register
     ReadyGate ready;                           // T2.6: game in play + guard
     CallbackList<std::uint32_t, int> keys;     // keyboard_register
@@ -344,6 +346,7 @@ int ApiNativeExists(std::uint64_t hash) {
     if (!g || !g->invoker) return 0;
     return g->invoker->HasMapped(hash) ? 1 : 0;
 }
+std::uint64_t ApiNativeHashFromId(std::uint64_t id) { return g ? g->nativeIds.EngineHashOf(id) : 0; }
 std::uint64_t* ApiGlobalPtr(std::int32_t index) {
     if (!g || !g->profile || g->guard.Latched()) return nullptr;
     return g->profile->GlobalPtr(index);
@@ -802,6 +805,7 @@ const shvi_api g_api = {
     ApiGameImage,                                                              // 1.13
     ApiGameFind, ApiGameCall, ApiGameHook, ApiGameUnhook,                      // 1.14
     ApiGameTls,                                                                // 1.15
+    ApiNativeHashFromId,                                                       // 1.16
 };
 
 // ------------------------------------------------------------------ startup
@@ -1070,6 +1074,7 @@ int FinishStart(std::unique_ptr<Core> core, pe::Module exe, ResolveResult rr, st
         SHVI_LOG("denylist: %zu natives denied (%zu bad lines)", core->denylist.size(), badDeny);
     }
     core->waitHash = prof->WaitNativeHash();
+    if (const NativeTable* t = prof->LoadedNatives()) core->nativeIds = NativeIdIndex(*t);
 
     g = core.release();  // lives for the process
     StartConsole();

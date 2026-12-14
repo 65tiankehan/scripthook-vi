@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace shvi {
@@ -57,5 +58,24 @@ using HandlerIdReader = std::function<std::optional<std::uint64_t>(std::uintptr_
 
 NativeBindReport BindNativeTable(const NativeTable& t, std::uint32_t build, std::uintptr_t imageBase,
                                  std::size_t imageSize, const HandlerIdReader& readId, EngineTable& out);
+
+// ABI 1.16 native_hash_from_id: the handler id a table entry gives ("id", the id console tools and NativeDB
+// tables use) -> the engine hash its name is bound under (EngineHash(name), what native_init takes). Every
+// entry counts, bound or not: whether the handler bound is native_exists's answer. When two entries share an
+// id, the first wins.
+class NativeIdIndex {
+public:
+    NativeIdIndex() = default;
+    explicit NativeIdIndex(const NativeTable& t);
+    // 0 when the table has no entry with this id.
+    std::uint64_t EngineHashOf(std::uint64_t id) const {
+        auto it = map_.find(id);
+        return it == map_.end() ? 0 : it->second;
+    }
+    std::size_t size() const { return map_.size(); }
+
+private:
+    std::unordered_map<std::uint64_t, std::uint64_t> map_;
+};
 
 }  // namespace shvi
