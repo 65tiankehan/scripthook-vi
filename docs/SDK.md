@@ -237,8 +237,9 @@ shvi::game_hook(post, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>
 - **`game_hook(target, detour, &original)`**: one hook per target. The detour runs whenever the game calls the
   function, on whichever thread does: keep it short, call no natives and do not wait in it. `game_unhook(target)`
   removes it; `module_unregister` and a plugin reload remove every hook of the plugin.
-- In the simulator and on PS5, `game_hook` returns `SHVI_E_UNSUPPORTED` and `game_find` finds nothing unless the host
-  exposes a game image. `game_call` works on every host.
+- In the simulator, `game_hook` returns `SHVI_E_UNSUPPORTED`. On PS5 it works once the PS5 runtime gives the host a
+  hook backend, and returns `SHVI_E_UNSUPPORTED` until then. `game_find` finds nothing unless the host exposes a game
+  image. `game_call` works on every host.
 - All three depend on one game build's code. Check `game_build` first.
 
 ## ABI and versions

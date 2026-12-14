@@ -192,9 +192,50 @@ struct HostAbi {
         if (ret) *ret = job.result;
         return SHVI_OK;
     }
-    // ABI 1.14: the portable engine cannot rewrite code (the simulator has no game, the PS5 runtime no hook yet).
-    static int GameHook(void*, void*, void*, void**) { return SHVI_E_UNSUPPORTED; }
-    static int GameUnhook(void*) { return SHVI_E_UNSUPPORTED; }
+    // ABI 1.14: the platform's hook backend (HostConfig::hooks) rewrites the code; without one (the
+    // simulator) both return UNSUPPORTED. The host keeps the owners, as the Windows core does for MinHook.
+    static int GameHook(void* module, void* target, void* detour, void** original) {
+        if (!g_host) return SHVI_E_NOT_READY;
+        Host& h = H();
+        if (!h.cfg_.hooks) return SHVI_E_UNSUPPORTED;
+        if (!target || !detour || !original) return SHVI_E_INVALID_ARG;
+        *original = nullptr;
+        if (h.Blocked()) return SHVI_E_BLOCKED;
+        void* owner = h.OwnerOf(module);
+        std::lock_guard lock(h.hookMutex_);
+        for (const Host::Hooked& e : h.hooks_)
+            if (e.target == target) {
+                h.Log("game_hook %p: already hooked", target);
+                return SHVI_E_FAILED;
+            }
+        // The caller's own pointer: the backend sets it before the patch goes live, so the detour's first
+        // call already finds the original.
+        const int rc = h.cfg_.hooks->Hook(target, detour, original);
+        if (rc != SHVI_OK) {
+            *original = nullptr;
+            h.Log("game_hook %p: %d", target, rc);
+            return rc;
+        }
+        h.hooks_.push_back({target, owner});
+        return SHVI_OK;
+    }
+    static int GameUnhook(void* target) {
+        if (!g_host) return SHVI_E_NOT_READY;
+        Host& h = H();
+        if (!h.cfg_.hooks) return SHVI_E_UNSUPPORTED;
+        if (!target) return SHVI_E_INVALID_ARG;
+        std::lock_guard lock(h.hookMutex_);
+        auto it = std::find_if(h.hooks_.begin(), h.hooks_.end(),
+                               [target](const Host::Hooked& e) { return e.target == target; });
+        if (it == h.hooks_.end()) return SHVI_E_INVALID_ARG;
+        const int rc = h.cfg_.hooks->Unhook(target);
+        if (rc != SHVI_OK) {
+            h.Log("game_unhook %p: %d; the hook stays", target, rc);
+            return rc;
+        }
+        h.hooks_.erase(it);
+        return SHVI_OK;
+    }
     // ABI 1.12: create a ped through the script backend.
     static int PedCreate(std::uint64_t model, float x, float y, float z, float heading, std::uint32_t timeoutMs,
                          shvi_entity_ref* out) {
@@ -297,6 +338,7 @@ Host::Host(HostConfig cfg)
 }
 
 Host::~Host() {
+    RemoveHooks(nullptr);  // the game must not keep jumping into plugins once the host is gone
     if (g_host == this) g_host = nullptr;
 }
 
@@ -350,7 +392,22 @@ void Host::Block(const char* why) {
     keys_.clear();
 }
 
+void Host::RemoveHooks(void* owner) {
+    if (!cfg_.hooks) return;
+    std::lock_guard lock(hookMutex_);
+    // Newest first, so hooks a plugin stacked come off in reverse order.
+    for (auto it = hooks_.end(); it != hooks_.begin();) {
+        --it;
+        if (owner && it->owner != owner) continue;
+        const int rc = cfg_.hooks->Unhook(it->target);
+        // The entry goes even when that fails: its owner is going away and cannot ask again.
+        if (rc != SHVI_OK) Log("game_unhook %p (owner going): %d", it->target, rc);
+        it = hooks_.erase(it);
+    }
+}
+
 void Host::RemoveOwner(void* owner) {
+    RemoveHooks(owner);  // before the plugin's detours go away
     scheduler_.RemoveOwner(owner);
     std::lock_guard lock(cbMutex_);
     auto gone = [owner](const Callback& c) { return c.owner == owner; };

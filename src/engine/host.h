@@ -80,6 +80,25 @@ public:
 
 class NullScripts final : public ScriptBackend {};
 
+// How ABI 1.14 game_hook rewrites the game's code on this platform. The host checks the arguments and the
+// online guard, keeps one hook per target, records which plugin owns each hook, and removes a plugin's
+// hooks when it unloads (module_unregister, a failed load, plugin unload) and every hook left when the Host
+// goes. The backend only patches code. The host serializes the calls; they can come from any thread.
+// Without a backend (HostConfig::hooks unset), game_hook and game_unhook return SHVI_E_UNSUPPORTED.
+class HookBackend {
+public:
+    virtual ~HookBackend() = default;
+    // Make the function at `target` run `detour`. `original` is the plugin's own pointer: store the function
+    // that runs the game's own code there BEFORE the patch goes live, since the detour can run at once and
+    // calls through it. SHVI_E_FAILED for code it cannot hook, SHVI_E_UNSUPPORTED while it cannot hook at
+    // all (for example a helper process that is gone), or another status; the host passes it on and
+    // clears *original.
+    virtual int Hook(void* target, void* detour, void** original) = 0;
+    // Put the game's code back. A call already inside the detour finishes in it, so the backend keeps the
+    // memory that `original` points to.
+    virtual int Unhook(void* target) = 0;
+};
+
 struct HostConfig {
     std::string gameName = "GTA VI";
     std::uint32_t gameBuild = 0;
@@ -88,6 +107,7 @@ struct HostConfig {
     Scheduler::Clock clock;                     // ms; default steady_clock
     NativeBackend* natives = nullptr;           // default NullNatives
     ScriptBackend* scripts = nullptr;           // default NullScripts
+    HookBackend* hooks = nullptr;               // ABI 1.14 game_hook; default none. Must outlive the Host
     std::function<void*(void*)> ownerOf;        // address -> module; default: platform lookup
     std::function<void*(std::size_t*)> gameImage;  // ABI 1.13 game_image: base and size; default none
 };
@@ -109,6 +129,7 @@ public:
     // Online guard: stop every script for the rest of the session.
     void Block(const char* why);
     bool Blocked() const { return blocked_.load(); }
+    // Removes the owner's game hooks first, then its scripts and callbacks.
     void RemoveOwner(void* owner);
 
     // While a plugin's load function runs, everything it registers belongs to it, whatever handle
@@ -122,6 +143,8 @@ public:
 private:
     friend struct HostAbi;
     struct Callback { void* owner; void* fn; void* user; };
+    struct Hooked { void* target; void* owner; };
+    void RemoveHooks(void* owner);  // every hook of `owner`, or every hook when nullptr
 
     HostConfig cfg_;
     NullNatives nullNatives_;
@@ -133,6 +156,8 @@ private:
     std::atomic<bool> blocked_{false};
     std::mutex cbMutex_;
     std::vector<Callback> ticks_, keys_;
+    std::mutex hookMutex_;  // held across backend calls: one hook change at a time
+    std::vector<Hooked> hooks_;
     bool inTick_ = false;
     void* loadingOwner_ = nullptr;
     bool warnedOffThread_ = false;

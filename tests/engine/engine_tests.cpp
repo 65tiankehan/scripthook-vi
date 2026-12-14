@@ -2,6 +2,7 @@
 #include "engine/draw.h"
 #include "engine/host.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -438,6 +439,125 @@ static void TestDrawPlatform() {
     shvi::draw::SetPlatform(nullptr);
 }
 
+// ---- ABI 1.14 game_hook through a platform hook backend (the PS5 runtime gives one)
+struct FakeHooks final : HookBackend {
+    struct Op { char kind; void* target; };
+    std::vector<Op> ops;
+    std::vector<void*> live;  // what is patched now
+    int hookRc = SHVI_OK, unhookRc = SHVI_OK;
+    unsigned char tramp[16] = {};
+    void** expectOriginal = nullptr;  // the plugin's own pointer must reach the backend
+    int Hook(void* target, void* detour, void** original) override {
+        ops.push_back({'h', target});
+        CHECK(detour != nullptr && original != nullptr);
+        if (expectOriginal) CHECK(original == expectOriginal);
+        *original = tramp;  // a backend sets it before patching; on failure the host clears it again
+        if (hookRc != SHVI_OK) return hookRc;
+        live.push_back(target);
+        return SHVI_OK;
+    }
+    int Unhook(void* target) override {
+        ops.push_back({'u', target});
+        if (unhookRc != SHVI_OK) return unhookRc;
+        live.erase(std::remove(live.begin(), live.end(), target), live.end());
+        return SHVI_OK;
+    }
+    bool Live(void* t) const { return std::find(live.begin(), live.end(), t) != live.end(); }
+};
+
+static void TestGameHook() {
+    g_lines.clear();
+    FakeHooks fake;
+    unsigned char code[4] = {};  // four distinct "game functions"
+    void* const a = &code[0];
+    void* const b = &code[1];
+    void* const c = &code[2];
+    void* const d = &code[3];
+    int detour = 0, ownerA = 0, ownerB = 0;
+    void* const det = &detour;
+    {
+        HostConfig cfg = Config();
+        cfg.hooks = &fake;
+        Host h(cfg);
+        const shvi_api* api = h.Api();
+        void* original = &ownerA;
+
+        // Arguments are checked before the backend is asked.
+        CHECK(api->game_hook(&ownerA, nullptr, det, &original) == SHVI_E_INVALID_ARG);
+        CHECK(api->game_hook(&ownerA, a, nullptr, &original) == SHVI_E_INVALID_ARG);
+        CHECK(api->game_hook(&ownerA, a, det, nullptr) == SHVI_E_INVALID_ARG);
+        CHECK(api->game_unhook(nullptr) == SHVI_E_INVALID_ARG);
+        CHECK(fake.ops.empty());
+
+        // A hook: the backend writes the plugin's original itself (before patching), here its trampoline.
+        fake.expectOriginal = &original;
+        CHECK(api->game_hook(&ownerA, a, det, &original) == SHVI_OK);
+        CHECK(original == fake.tramp && fake.Live(a));
+        // One hook per target: a second is FAILED without asking the backend.
+        original = &ownerA;
+        CHECK(api->game_hook(&ownerB, a, det, &original) == SHVI_E_FAILED);
+        CHECK(original == nullptr && fake.ops.size() == 1);
+        CHECK(Logged("already hooked"));
+
+        // A backend refusal passes through and records nothing.
+        fake.hookRc = SHVI_E_FAILED;
+        original = &ownerA;
+        CHECK(api->game_hook(&ownerA, b, det, &original) == SHVI_E_FAILED && original == nullptr);
+        fake.hookRc = SHVI_E_UNSUPPORTED;  // e.g. the PS5 helper is gone
+        CHECK(api->game_hook(&ownerA, b, det, &original) == SHVI_E_UNSUPPORTED && original == nullptr);
+        fake.hookRc = SHVI_OK;
+        const std::size_t asked = fake.ops.size();
+        CHECK(api->game_unhook(b) == SHVI_E_INVALID_ARG);  // never hooked: the backend is not asked
+        CHECK(fake.ops.size() == asked);
+
+        // game_unhook, and a target can be hooked again after it.
+        CHECK(api->game_unhook(a) == SHVI_OK && !fake.Live(a));
+        CHECK(api->game_unhook(a) == SHVI_E_INVALID_ARG);
+        CHECK(api->game_hook(&ownerA, a, det, &original) == SHVI_OK && fake.Live(a));
+        // An unhook the backend cannot do leaves the hook, so it can be tried again.
+        fake.unhookRc = SHVI_E_FAILED;
+        CHECK(api->game_unhook(a) == SHVI_E_FAILED && fake.Live(a));
+        fake.unhookRc = SHVI_OK;
+        CHECK(api->game_unhook(a) == SHVI_OK && !fake.Live(a));
+
+        // module_unregister removes that plugin's hooks, newest first, and leaves the others.
+        CHECK(api->game_hook(&ownerA, a, det, &original) == SHVI_OK);
+        CHECK(api->game_hook(&ownerB, b, det, &original) == SHVI_OK);
+        CHECK(api->game_hook(&ownerA, c, det, &original) == SHVI_OK);
+        fake.ops.clear();
+        api->module_unregister(&ownerA);
+        CHECK(fake.ops.size() == 2 && fake.ops[0].kind == 'u' && fake.ops[0].target == c && fake.ops[1].target == a);
+        CHECK(!fake.Live(a) && fake.Live(b) && !fake.Live(c));
+        CHECK(api->game_unhook(a) == SHVI_E_INVALID_ARG);  // gone from the host's list too
+
+        // A plugin that hooks while it loads owns the hook through the loading owner, whatever it passes.
+        h.SetLoadingOwner(&ownerA);
+        CHECK(api->game_hook(nullptr, d, det, &original) == SHVI_OK);
+        h.SetLoadingOwner(nullptr);
+        h.RemoveOwner(&ownerA);
+        CHECK(!fake.Live(d) && fake.Live(b));
+
+        // A failed unhook while its owner goes is logged and the entry dropped.
+        CHECK(api->game_hook(&ownerA, c, det, &original) == SHVI_OK);
+        fake.unhookRc = SHVI_E_FAILED;
+        h.RemoveOwner(&ownerA);
+        fake.unhookRc = SHVI_OK;
+        CHECK(Logged("owner going"));
+        CHECK(api->game_unhook(c) == SHVI_E_INVALID_ARG);
+        fake.live.erase(std::remove(fake.live.begin(), fake.live.end(), c), fake.live.end());
+
+        // After the online guard latches no new hook goes in; removing one still works.
+        CHECK(api->game_hook(&ownerA, a, det, &original) == SHVI_OK);
+        h.Block("test");
+        original = &ownerA;
+        CHECK(api->game_hook(&ownerA, d, det, &original) == SHVI_E_BLOCKED && original == nullptr);
+        CHECK(api->game_unhook(a) == SHVI_OK && !fake.Live(a));
+        CHECK(fake.Live(b));
+    }
+    // The host going removes every hook left.
+    CHECK(fake.live.empty());
+}
+
 int main() {
     TestScheduler();
     TestHost();
@@ -449,6 +569,7 @@ int main() {
     TestPedCreateFailures();
     TestGameImage();
     TestGameCode();
+    TestGameHook();
     if (g_failures) {
         std::printf("%d check(s) failed\n", g_failures);
         return 1;

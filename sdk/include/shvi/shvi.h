@@ -346,7 +346,8 @@ typedef struct shvi_api {
        thread calls the target, at any time: keep it short, do not call natives or script_wait in it, and
        hand work to your script. module: SHVI_THIS_MODULE; its hooks are removed by module_unregister and
        when the plugin is unloaded. One hook per target: a second one returns SHVI_E_FAILED, as does code
-       the host cannot hook. SHVI_E_UNSUPPORTED where the host cannot hook at all (PS5, simulator).
+       the host cannot hook. SHVI_E_UNSUPPORTED where the host cannot hook at all (the simulator, a
+       platform runtime without a hook backend, such as the PS5 runtime before it has one).
        game_unhook removes one hook; a call already inside the detour finishes in it.
        Any thread. Check SHVI_API_HAS(api, game_unhook). */
     int       (*game_hook)(void* module, void* target, void* detour, void** original);
