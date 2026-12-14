@@ -18,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace shvi::script {
@@ -68,12 +69,16 @@ private:
         Manager* owner = nullptr;
     };
     using Instances = std::map<std::filesystem::path, Instance>;
+    struct Scan {
+        std::vector<std::filesystem::path> found;  // sorted
+        std::vector<std::pair<std::filesystem::path, std::error_code>> unreadable;  // entries skipped after an error
+    };
     static std::optional<FileStamp> ReadStamp(const std::filesystem::path& path);
     static void SupervisorMain(void* self);
     static void InstanceMain(void* inst);
     void Supervise();
-    void Refresh(const std::vector<std::filesystem::path>& found);
-    std::vector<std::filesystem::path> Discover(std::error_code& ec) const;
+    void Refresh(const Scan& scan);
+    Scan Discover(std::error_code& ec) const;
     bool HasExt(const std::filesystem::path& p) const;
 
     Env& env_;

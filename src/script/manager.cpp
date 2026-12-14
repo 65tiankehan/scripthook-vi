@@ -66,11 +66,11 @@ bool Manager::HasExt(const fs::path& p) const {
 
 std::vector<fs::path> Manager::Discover() const {
     std::error_code ec;
-    return Discover(ec);
+    return Discover(ec).found;
 }
 
-std::vector<fs::path> Manager::Discover(std::error_code& ec) const {
-    std::vector<fs::path> found;
+Manager::Scan Manager::Discover(std::error_code& ec) const {
+    Scan scan;
     fs::directory_iterator it(dir_, ec), end;
     if (ec) {
         std::error_code check;
@@ -78,22 +78,30 @@ std::vector<fs::path> Manager::Discover(std::error_code& ec) const {
         return {};
     }
     for (; it != end; it.increment(ec)) {
-        const auto status = it->status(ec);
-        if (ec && status.type() != fs::file_type::not_found) return {};
+        // An entry that cannot be read is skipped, not the whole scan; Refresh keeps the scripts under it.
+        std::error_code entryError;
+        const auto status = it->status(entryError);
+        if (entryError && status.type() != fs::file_type::not_found) {
+            scan.unreadable.emplace_back(it->path(), entryError);
+            continue;
+        }
         if (fs::is_regular_file(status) && HasExt(it->path())) {
-            found.push_back(it->path());
+            scan.found.push_back(it->path());
         } else if (fs::is_directory(status)) {
             for (const std::string& x : cfg_.extensions) {
                 fs::path main = it->path() / ("main" + x);
-                const auto entry = fs::status(main, ec);
-                if (ec && entry.type() != fs::file_type::not_found) return {};
-                if (fs::is_regular_file(entry)) { found.push_back(main); break; }
+                const auto entry = fs::status(main, entryError);
+                if (entryError && entry.type() != fs::file_type::not_found) {
+                    scan.unreadable.emplace_back(it->path(), entryError);
+                    break;
+                }
+                if (fs::is_regular_file(entry)) { scan.found.push_back(main); break; }
             }
         }
     }
-    if (ec) return {};
-    std::sort(found.begin(), found.end());
-    return found;
+    if (ec) return {};  // the folder itself could not be listed: leave every script alone
+    std::sort(scan.found.begin(), scan.found.end());
+    return scan;
 }
 
 int Manager::Start(void* module) {
@@ -148,10 +156,20 @@ void Manager::InstanceMain(void* p) {
 
 void Manager::Supervise() {
     env_.Log("scripts in " + dir_.string() + (reload_ ? " (reload on save)" : ""));
+    std::vector<fs::path> reported;  // unreadable entries already logged, so a lasting error is logged once
     while (!shutdown_) {
         std::error_code ec;
-        const auto found = Discover(ec);
-        if (!ec) Refresh(found);
+        const auto scan = Discover(ec);
+        if (!ec) {
+            std::vector<fs::path> unreadable;
+            for (const auto& [path, error] : scan.unreadable) {
+                unreadable.push_back(path);
+                if (std::find(reported.begin(), reported.end(), path) == reported.end())
+                    env_.Log("cannot read " + path.lexically_relative(dir_).string() + " (" + error.message() + "); its scripts are left as they are");
+            }
+            reported = std::move(unreadable);
+            Refresh(scan);
+        }
         env_.api->script_wait(1000);
     }
 }
@@ -189,9 +207,14 @@ std::optional<Manager::FileStamp> Manager::ReadStamp(const fs::path& path) {
     return stamp;
 }
 
-void Manager::Refresh(const std::vector<fs::path>& found) {
+void Manager::Refresh(const Scan& scan) {
+    const auto& found = scan.found;
     for (auto& [path, inst] : instances_) {
-        if (!std::binary_search(found.begin(), found.end(), path)) inst.stop = true;
+        if (std::binary_search(found.begin(), found.end(), path)) continue;
+        // A script file, or the folder of a folder script, that could not be read may still be there.
+        const bool unknown = std::any_of(scan.unreadable.begin(), scan.unreadable.end(),
+                                         [&](const auto& u) { return u.first == path || u.first == path.parent_path(); });
+        if (!unknown) inst.stop = true;
     }
     // A fiber retains its map entry until it returns. Forget stopped entries even
     // if the file reappeared with its original timestamp while the fiber was asleep.

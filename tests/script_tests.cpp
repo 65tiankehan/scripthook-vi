@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <stdexcept>
@@ -509,6 +510,38 @@ static void TestManager(bool reload) {
     fs::rename(root / "saved", dir);
     scan();
     CHECK(runs[script] == 1 && runs[main] == 1 && runs[added] == 1);
+
+    // An entry that cannot be read (a symlink to itself) skips that entry only. The scripts under it
+    // are kept, the rest of the folder is still scanned, and the error is logged once.
+    // A symlink can need a privilege on Windows, so there a junction to itself stands in for it.
+    std::error_code linkError;
+    fs::rename(dir / "pack", root / "pack");
+    fs::create_directory_symlink(dir / "pack", dir / "pack", linkError);
+#if defined(_WIN32)
+    if (linkError) {
+        const std::string link = (dir / "pack").string();
+        linkError.clear();
+        if (std::system(("mklink /J \"" + link + "\" \"" + link + "\" >nul").c_str()) != 0)
+            linkError = std::make_error_code(std::errc::operation_not_permitted);
+    }
+#endif
+    if (!linkError) {
+        const auto late = dir / "late.lua";
+        Touch(late, "-- late");
+        g_log.clear();
+        scan(2);
+        int reports = 0;
+        for (const auto& line : g_log) reports += line.find("cannot read pack") != std::string::npos;
+        CHECK(reports == 1);
+        CHECK(runs[late] == 1);
+        fs::remove(dir / "pack");
+        fs::rename(root / "pack", dir / "pack");
+        fs::remove(late);
+        scan();
+        CHECK(runs[main] == 1);  // never stopped, so not started again
+    } else {
+        fs::rename(root / "pack", dir / "pack");
+    }
 
     // Save and restore the first of three finished scripts, including a backwards timestamp.
     const auto original = fs::last_write_time(script);
