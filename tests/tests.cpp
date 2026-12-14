@@ -367,7 +367,16 @@ TEST(invoker_has_mapped_and_abi_1_5) {
     CHECK(offsetof(shvi_api, game_call) == offsetof(shvi_api, game_find) + sizeof(void*));
     CHECK(offsetof(shvi_api, game_hook) == offsetof(shvi_api, game_call) + sizeof(void*));
     CHECK(offsetof(shvi_api, game_unhook) == offsetof(shvi_api, game_hook) + sizeof(void*));
-    CHECK(SHVI_ABI_MINOR >= 14 && sizeof(shvi_api) == offsetof(shvi_api, game_unhook) + sizeof(void*));
+    CHECK(offsetof(shvi_api, game_tls) == offsetof(shvi_api, game_unhook) + sizeof(void*));  // 1.15 follows
+    CHECK(SHVI_ABI_MINOR >= 15 && sizeof(shvi_api) == offsetof(shvi_api, game_tls) + sizeof(void*));
+    {
+        shvi_api h114{};
+        h114.size = static_cast<std::uint32_t>(offsetof(shvi_api, game_tls));  // a host table of ABI 1.14 size
+        CHECK(SHVI_API_HAS(&a, game_tls) && !SHVI_API_HAS(&h114, game_tls) && SHVI_API_HAS(&h114, game_unhook));
+        shvi::api() = &h114;
+        CHECK(shvi::game_tls() == nullptr);  // the C++ wrapper on an older host
+        shvi::api() = nullptr;
+    }
     {
         shvi_api h113{};
         h113.size = static_cast<std::uint32_t>(offsetof(shvi_api, game_find));  // a host table of ABI 1.13 size

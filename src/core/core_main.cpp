@@ -643,6 +643,19 @@ int ApiGameCall(void* function, std::uint32_t flags, const std::uint64_t* args, 
     return SHVI_OK;
 }
 
+// ABI 1.15 game_tls: the profile's answer, guarded: a layer's thunk on a thread the title never ran on may fault.
+void* SehGameTls() {
+    __try {
+        return g->profile->GameTls();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+void* ApiGameTls() {
+    if (!g || !g->profile || g->guard.Latched()) return nullptr;
+    return SehGameTls();
+}
+
 // ABI 1.14 game_hook: MinHook detours owned by the plugin that asked. Entries stay in the list until removed.
 struct GameHook {
     void* target;
@@ -788,6 +801,7 @@ const shvi_api g_api = {
     ApiPedCreate,                                                              // 1.12
     ApiGameImage,                                                              // 1.13
     ApiGameFind, ApiGameCall, ApiGameHook, ApiGameUnhook,                      // 1.14
+    ApiGameTls,                                                                // 1.15
 };
 
 // ------------------------------------------------------------------ startup

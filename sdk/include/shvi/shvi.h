@@ -61,7 +61,7 @@ extern "C" {
 #endif
 
 #define SHVI_ABI_MAJOR 1
-#define SHVI_ABI_MINOR 14
+#define SHVI_ABI_MINOR 15
 
 #define SHVI_OK               0
 #define SHVI_E_INVALID_ARG   -1
@@ -352,6 +352,23 @@ typedef struct shvi_api {
        Any thread. Check SHVI_API_HAS(api, game_unhook). */
     int       (*game_hook)(void* module, void* target, void* detour, void** original);
     int       (*game_unhook)(void* target);
+    /* --- ABI 1.15 ------------------------------------------------------ */
+    /* game_tls: the game's TLS block for the calling thread, as the game's own code finds it (on PC
+       `mov rax, gs:[58h]` then `mov rax, [rax]`: slot 0 of the thread's TLS array). Code passed to
+       game_call, or a game_hook detour, that reads the game's per-thread state (its current script
+       thread, its script heap) reads it from here.
+       Do not read gs:[58h] yourself. Under a layer that runs the console title (VODKA, VIctory and its
+       forks, on Windows and under Linux/Proton), gs:[58h] is the layer's TLS array, not the game's: the
+       layer rewrote each `mov rax, gs:[58h]` in the game's code into a call to its own thunk, and
+       game_tls calls that thunk. Where the host found the game's TLS read untouched, it is gs:[58h]
+       slot 0.
+       Call it on a game thread: in a script or tick callback (the game's script thread) or in a
+       game_hook detour (the game thread that called the target). On a thread the plugin started, the
+       block is that thread's, or NULL, never the script thread's. NULL also where the host does not know
+       how this build reads its TLS (the simulator, PS5 today, a build whose profile did not find the
+       read), and once the online guard latched. Offsets into the block belong to one game build: check
+       game_build. Check SHVI_API_HAS(api, game_tls). */
+    void*     (*game_tls)(void);
 } shvi_api;
 
 /* Plugin entry points (exported by the plugin with these exact C names). */

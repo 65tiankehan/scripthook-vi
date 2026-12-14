@@ -114,6 +114,10 @@ public:
     // ABI 1.14 game_call with SHVI_CALL_SCRIPT_HEAP: runs fn(user) on this thread inside the game's script heap.
     // 0, -4 when the build's heaps are not known, -6 when fn (or entering the heap) faulted.
     virtual int RunInScriptHeap(void (* /*fn*/)(void*), void* /*user*/) { return -4; }
+    // ABI 1.15 game_tls: the title's TLS block for the calling thread, as its code reads it (gs:[58h] slot 0, or
+    // the thunk a layer rewrote that read into). nullptr when the profile does not know which. May fault on a
+    // thread the title never ran on: the core calls it guarded.
+    virtual void* GameTls() { return nullptr; }
     // ABI 1.12 ped_create: true when this build creates a ped through a script wrapper.
     virtual bool SupportsPedCreate() const { return false; }
     // Starts the creation through the game's own script wrapper and returns its Task (not yet finished).

@@ -357,5 +357,11 @@ inline int game_unhook(void* target) {
     const shvi_api* a = api();
     return a && SHVI_API_HAS(a, game_unhook) && a->game_unhook ? a->game_unhook(target) : SHVI_E_UNSUPPORTED;
 }
+// ABI 1.15. The game's TLS block for this game thread (script or tick callback, game_hook detour), as the game's
+// code reads it; not gs:[58h], which under VODKA or VIctory is the layer's. nullptr where the host does not know it.
+inline void* game_tls() {
+    const shvi_api* a = api();
+    return a && SHVI_API_HAS(a, game_tls) && a->game_tls ? a->game_tls() : nullptr;
+}
 
 }  // namespace shvi

@@ -151,6 +151,11 @@ struct HostAbi {
         if (size) *size = n;
         return base;
     }
+    // ABI 1.15: the platform's answer for the title's TLS block, when it gave a way to find it (HostConfig::gameTls).
+    static void* GameTls() {
+        if (!g_host || H().Blocked() || !H().cfg_.gameTls) return nullptr;
+        return H().cfg_.gameTls();
+    }
     // ABI 1.14: a pattern in the platform's game image. The portable engine knows no sections, so it scans
     // the whole image; a platform that maps more than code there gives a narrower image.
     static void* GameFind(const char* pattern, std::uint32_t* matches) {
@@ -335,6 +340,7 @@ Host::Host(HostConfig cfg)
     api_.game_call = &HostAbi::GameCall;
     api_.game_hook = &HostAbi::GameHook;
     api_.game_unhook = &HostAbi::GameUnhook;
+    api_.game_tls = &HostAbi::GameTls;
 }
 
 Host::~Host() {

@@ -110,6 +110,7 @@ struct HostConfig {
     HookBackend* hooks = nullptr;               // ABI 1.14 game_hook; default none. Must outlive the Host
     std::function<void*(void*)> ownerOf;        // address -> module; default: platform lookup
     std::function<void*(std::size_t*)> gameImage;  // ABI 1.13 game_image: base and size; default none
+    std::function<void*()> gameTls;             // ABI 1.15 game_tls: the title's TLS block, this thread; default none
 };
 
 class Host {

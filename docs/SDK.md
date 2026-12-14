@@ -242,9 +242,31 @@ shvi::game_hook(post, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>
   image. `game_call` works on every host.
 - All three depend on one game build's code. Check `game_build` first.
 
+### The game's TLS (ABI 1.15)
+
+Game code finds its per-thread state (the running script thread, the current script heap) in its TLS block:
+`mov rax, gs:[58h]` then `mov rax, [rax]`. Code you pass to `game_call`, and a `game_hook` detour, that needs that
+state takes the block from `game_tls()`, not from `gs:[58h]`:
+
+```cpp
+// In a script or tick callback, or in a detour. The offset is one build's (an example only).
+auto* tls = static_cast<std::uint8_t*>(shvi::game_tls());
+if (tls) { std::uint32_t heap; std::memcpy(&heap, tls + 5208, 4); }
+```
+
+- **Under VODKA, VIctory and its forks** (on Windows and under Linux/Proton), `gs:[58h]` is the layer's TLS array,
+  not the game's. The layer rewrote each `mov rax, gs:[58h]` in the game's code into `call <thunk>` plus a 4-byte
+  nop, and its thunk returns the game's TLS array. `game_tls` calls that thunk. Reading `gs:[58h]` yourself there
+  gives the layer's data: zeros at best, a crash at worst. Do not search the game's code for the thunk either.
+- On a build where the host found the read untouched, `game_tls` is `gs:[58h]` slot 0.
+- Call it on a game thread: a script or tick callback (the game's script thread), or a detour (the thread that
+  called the target). On a thread you started, it is not the script thread's block.
+- `nullptr` where the host does not know how the build reads its TLS (the simulator, PS5 today, a build whose
+  profile did not find the read), on hosts older than ABI 1.15, and once the online guard has latched.
+
 ## ABI and versions
 
-`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.14 in this SDK). Every release ships an
+`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.15 in this SDK). Every release ships an
 SDK, `shvi-sdk-<version>.tar.gz` / `.zip`. The shvi CLI repository (modpapi/shvi) builds a mod from every template
 against it. `shvi/version.h` (`SHVI_SDK_VERSION_STRING`, included by `shvi.h`) and the
 archive's `VERSION` and `ABI` files say which release you have. The CLI is released separately

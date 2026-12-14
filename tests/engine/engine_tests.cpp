@@ -207,6 +207,22 @@ static void TestGameImage() {
     CHECK(api->game_image(&size) == nullptr && size == 0);
 }
 
+// ---- ABI 1.15 game_tls
+static void TestGameTls() {
+    {
+        Host h(HostConfig{});  // a platform that gives no way to find the title's TLS
+        CHECK(h.Api()->game_tls() == nullptr);
+    }
+    static unsigned char block[16];
+    HostConfig cfg;
+    cfg.gameTls = []() -> void* { return block; };
+    Host h(std::move(cfg));
+    const shvi_api* api = h.Api();
+    CHECK(api->game_tls() == block);
+    h.Block("test");  // the guard latch hides it
+    CHECK(api->game_tls() == nullptr);
+}
+
 // ---- ABI 1.14 game_find, game_call
 static std::uint64_t g_callResult;
 static int g_callStatus = 1, g_heapStatus = 1, g_badArgs = 1, g_tooMany = 1;
@@ -568,6 +584,7 @@ int main() {
     TestPedCreate();
     TestPedCreateFailures();
     TestGameImage();
+    TestGameTls();
     TestGameCode();
     TestGameHook();
     if (g_failures) {

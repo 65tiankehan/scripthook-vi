@@ -1462,15 +1462,24 @@ std::uintptr_t PhysicsFenceDetour(std::uintptr_t a, std::uintptr_t b, std::uintp
 // to `call thunk` + a 4-byte nop, and gs:[58h] of the real thread is the HOST's TLS array: reading it gave
 // index 0 / pointer 0 in run 17 and crashed the scope mode in run 15. When the rewritten form is seen at a
 // known site, the thunk it calls is used instead (it returns the title's TLS array in rax).
+// g_tlsKnown: the site showed one of the two forms, so EngineTlsBlock is the title's. Only then does ABI 1.15
+// game_tls answer; otherwise gs:[58h] is a guess (right on real hardware, the layer's TLS under one).
 using TlsArrayThunk = std::uintptr_t (*)();
 TlsArrayThunk g_tlsArrayThunk = nullptr;
+bool g_tlsKnown = false;
 void ResolveTlsThunk(std::uintptr_t siteWithGsRead) {  // address of the 9-byte read
     if (!siteWithGsRead) return;
     auto b = reinterpret_cast<const std::uint8_t*>(siteWithGsRead);
-    if (b[0] != 0xE8) return;  // 65 48 8B 04 25 58 00 00 00 on real hardware
+    static constexpr std::uint8_t kGsRead[9] = {0x65, 0x48, 0x8B, 0x04, 0x25, 0x58, 0x00, 0x00, 0x00};
+    if (std::memcmp(b, kGsRead, sizeof(kGsRead)) == 0) {  // mov rax, gs:[58h]: real hardware, untouched
+        g_tlsKnown = true;
+        return;
+    }
+    if (b[0] != 0xE8) return;  // call thunk + 4-byte nop: rewritten by the layer
     std::int32_t rel;
     std::memcpy(&rel, b + 1, 4);
     g_tlsArrayThunk = reinterpret_cast<TlsArrayThunk>(siteWithGsRead + 5 + rel);
+    g_tlsKnown = true;
 }
 std::uintptr_t EngineTlsBlock() {
     auto arr = reinterpret_cast<const std::uintptr_t*>(g_tlsArrayThunk ? g_tlsArrayThunk() : __readgsqword(0x58));
@@ -2448,6 +2457,8 @@ public:
         SHVI_LOG("gta6: game_call in script heap %d faulted", index);
         return SHVI_E_FAILED;
     }
+    // ABI 1.15: only once a known site showed how this image reads its TLS (ResolveTlsThunk).
+    void* GameTls() override { return g_tlsKnown ? reinterpret_cast<void*>(EngineTlsBlock()) : nullptr; }
     int OwnerTick() override {
         if (!g_ownerCheckBase || !t_tickThread) return SHVI_OK;  // a build whose owner check we do not know: as before
         if (SehOwnerMayCreate()) return SHVI_OK;
@@ -2623,7 +2634,9 @@ private:
         g_vi.threadEngine.enter = reinterpret_cast<gta6::ThreadContextEngine::ScopeEnterFn>(r.Get(target::kScopeEnter));
         g_vi.threadEngine.leave = reinterpret_cast<gta6::ThreadContextEngine::ScopeLeaveFn>(r.Get(target::kScopeLeave));
         if (g_vi.threadEngine.leave) ResolveTlsThunk(r.Get(target::kScopeLeave) + 10);  // push x5, sub rsp: 10 bytes
-        SHVI_LOG("gta6: title TLS array: %s", g_tlsArrayThunk ? "through the host's thunk" : "gs:[58h]");
+        SHVI_LOG("gta6: title TLS array: %s", g_tlsArrayThunk ? "through the host's thunk"
+                                              : g_tlsKnown    ? "gs:[58h]"
+                                                              : "gs:[58h] (not confirmed: game_tls off)");
         g_vi.threadEngine.tlsBlock = &EngineTlsBlock;
         if (std::uintptr_t off = r.Get(target::kTlsScriptThread)) g_vi.threadEngine.tlsThreadOffset = off;
         else if (mode == gta6::ThreadContextMode::TlsSwap) mode = gta6::ThreadContextMode::None;
