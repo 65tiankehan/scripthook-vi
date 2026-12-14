@@ -47,6 +47,7 @@
 #include "engine/draw.h"
 #include "engine/game_code.h"
 #include "engine/notify.h"
+#include "engine/ui_texture.h"
 #include "shvi/shvi.h"
 
 #include <MinHook.h>
@@ -104,6 +105,7 @@ struct Core {
     CallbackList<> tickCallbacks;              // ABI 1.1 tick_register
     ReadyGate ready;                           // T2.6: game in play + guard
     CallbackList<std::uint32_t, int> keys;     // keyboard_register
+    uitex::Registry uiTextures;                // ABI 1.18 ui_texture_*; pumped by OnTick
     std::atomic<HWND> window{nullptr};
     std::atomic<LONG_PTR> origWndProc{0};
     bool windowAnsi = false;
@@ -276,6 +278,8 @@ void OnTick() {  // game script thread, once per frame
         OverlayOffForLatch();
         return;
     }
+    // After every plugin ran: pictures added this frame go to the game now, removed ones are let go.
+    g->uiTextures.Pump(GetTickCount64());
     toast::Default().Draw(draw::List());  // after every plugin's items: notifications sit on top
     // The console last, so it draws over everything. Its natives go through the gated invoker.
     g->consoleDrew = console::Tick(true);
@@ -322,6 +326,7 @@ void ApiModuleUnregister(void* module) {
     if (module) RemoveGameHooks(nullptr, module);  // before the plugin's detours go away
     if (module) RemoveScriptPoints(module);
     overlay::TextureFreeOwner(module);  // GPU memory goes once the frames that may draw them are done
+    g->uiTextures.RemoveOwner(module);  // the game lets go of its pictures at the next tick
     // The post-physics callback is a raw pointer into the plugin: drop it before the plugin goes away.
     if (module && benchmarkPostPhysicsOwner.load(std::memory_order_acquire) == module) {
         benchmarkPostPhysics.store(nullptr, std::memory_order_release);
@@ -566,6 +571,29 @@ int ApiDrawImage(std::uint32_t id, float x, float y, float w, float h, std::uint
     if (!overlay::TextureExists(id)) return SHVI_E_INVALID_ARG;
     draw::List().AddImage(id, x, y, w, h, rgba);
     return SHVI_OK;
+}
+
+// ABI 1.18 ui_texture_*: the registry (engine/ui_texture.h) keeps a copy of the bytes and hands them to the game on
+// the script thread (OnTick); these only check and queue, from any thread.
+int ApiUiTextureAdd(void* module, const char* name, const void* data, std::uint32_t size, std::uint64_t* key) {
+    if (key) *key = 0;
+    if (!g) return SHVI_E_NOT_READY;
+    if (g->guard.Latched()) return SHVI_E_BLOCKED;
+    const int rc = g->uiTextures.Add(OwnerOf(module), name, data, size, key);
+    if (rc == SHVI_E_INVALID_ARG)
+        SHVI_LOG("ui_texture_add: %s refused (a name of a-z 0-9 _ up to 63 bytes, not in use; 16 B to 16 MiB of data)",
+                 name && uitex::ValidName(name) ? name : "(bad name)");
+    return rc;
+}
+int ApiUiTextureStatus(const char* name) {
+    if (!g) return SHVI_E_NOT_READY;
+    if (g->guard.Latched()) return SHVI_E_BLOCKED;
+    return g->uiTextures.Status(name);
+}
+int ApiUiTextureRemove(const char* name) {
+    if (!g) return SHVI_E_NOT_READY;
+    if (g->guard.Latched()) return SHVI_E_BLOCKED;
+    return g->uiTextures.Remove(name);
 }
 
 // ABI 1.12: the request itself is src/core/ped_create.h; this supplies its operations from the profile and core.
@@ -1024,6 +1052,7 @@ const shvi_api g_api = {
     ApiGameTls,                                                                // 1.15
     ApiNativeHashFromId,                                                       // 1.16
     ApiScriptPointRegister, ApiScriptPointUnregister,                          // 1.17
+    ApiUiTextureAdd, ApiUiTextureStatus, ApiUiTextureRemove,                   // 1.18
 };
 
 // ------------------------------------------------------------------ startup
@@ -1294,6 +1323,10 @@ int FinishStart(std::unique_ptr<Core> core, pe::Module exe, ResolveResult rr, st
     core->waitHash = prof->WaitNativeHash();
     if (const NativeTable* t = prof->LoadedNatives()) core->nativeIds = NativeIdIndex(*t);
 
+    if (uitex::Backend* b = core->profile->UiTextures()) {
+        core->uiTextures.SetLog([](const std::string& m) { SHVI_LOG("%s", m.c_str()); });
+        core->uiTextures.SetBackend(b);
+    }
     g = core.release();  // lives for the process
     StartConsole();
     StartHotReload();

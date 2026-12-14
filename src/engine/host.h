@@ -8,6 +8,7 @@
 // One Host per process (the C ABI has no context pointer); Host::Current() is that instance.
 #pragma once
 #include "scheduler.h"
+#include "ui_texture.h"
 
 #include <shvi/shvi.h>
 
@@ -117,6 +118,8 @@ struct HostConfig {
     std::function<void*(void*)> ownerOf;        // address -> module; default: platform lookup
     std::function<void*(std::size_t*)> gameImage;  // ABI 1.13 game_image: base and size; default none
     std::function<void*()> gameTls;             // ABI 1.15 game_tls: the title's TLS block, this thread; default none
+    uitex::Backend* uiTextures = nullptr;       // ABI 1.18 ui_texture_*; default none (UNSUPPORTED). Called from
+                                                // Frame only. Must outlive the Host
 };
 
 class Host {
@@ -137,7 +140,7 @@ public:
     // Online guard: stop every script for the rest of the session.
     void Block(const char* why);
     bool Blocked() const { return blocked_.load(); }
-    // Removes the owner's game hooks first, then its scripts and callbacks.
+    // Removes the owner's game hooks first, then its scripts and callbacks, and lets go of its ui textures.
     void RemoveOwner(void* owner);
 
     // While a plugin's load function runs, everything it registers belongs to it, whatever handle
@@ -145,6 +148,7 @@ public:
     void SetLoadingOwner(void* owner) { loadingOwner_ = owner; }
 
     Scheduler& Scripts() { return scheduler_; }
+    const uitex::Registry& uiTexturesForTest() const { return uiTextures_; }
     void Log(const char* fmt, ...);
     void* OwnerOf(void* address) const;
 
@@ -185,6 +189,7 @@ private:
     std::mutex pointMutex_;
     std::atomic_flag pluginCode_ = ATOMIC_FLAG_INIT;  // held by Frame and by each script point run
     bool inTick_ = false;  // a tick callback or script point runs: natives and game_call allowed
+    uitex::Registry uiTextures_;  // ABI 1.18; pumped at the end of Frame
     void* loadingOwner_ = nullptr;
     bool warnedOffThread_ = false;
     std::uint64_t zero_[4] = {};

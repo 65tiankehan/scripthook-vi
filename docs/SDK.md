@@ -324,9 +324,49 @@ shvi::script_point_register(shvi_engine_hash("VI_NOTIFY_SCRIPT_FIELD_CHANGED"), 
   natives at most.
 - `SHVI_E_UNSUPPORTED` in the simulator and on PS5 for now (the PS5 runtime gives the host no native handlers yet).
 
+## Pictures in the game's UI (ABI 1.18)
+
+`texture_load` and `draw_image` draw over the finished frame: the game's own UI never sees those images. A phone
+tile, a menu entry or a notification names its picture by texture dictionary and texture. `ui_texture_add` gives
+the game a PNG, JPEG or DDS file's bytes, and the game decodes them into a dictionary of its own, called `name`,
+holding one texture also called `name`:
+
+```cpp
+// At load, from any thread. The host copies the bytes.
+std::vector<std::uint8_t> png = ReadFile(shvi_mod_path("icons/app.png"));
+std::uint64_t dict = 0;
+shvi::ui_texture_add("myplugin_app", png.data(), static_cast<std::uint32_t>(png.size()), &dict);
+
+// A few frames later (poll it from a script or tick callback):
+if (shvi::ui_texture_status("myplugin_app") == SHVI_OK) {
+    // Whatever names dictionary "myplugin_app", texture "myplugin_app", shows the picture: game data or a
+    // script that takes the names, or the dictionary key (dict) and joaat("myplugin_app") where it wants hashes.
+}
+```
+
+- The name: 1 to 63 bytes of `a`-`z`, `0`-`9` and `_`, and one no other plugin or the game uses. Prefix it with your
+  plugin's name. The same name is used for the dictionary and its one texture.
+- The key: some game data and natives take the dictionary's 64-bit key instead of its name. It is the low 64 bits
+  of MurmurHash3 x64_128 (seed 0) of the name; `*dictionary` receives it. The texture's hash inside the dictionary
+  is `joaat(name)`.
+- Formats: what the game's own loader decodes. A PNG becomes BGRA and keeps its alpha; a JPEG becomes BC1 (opaque).
+  A DDS keeps its format, and its header must use a FourCC the game reads: `DXT1` to `DXT5`, `ATI1`, `ATI2`, `BC4U`,
+  `BC5U`, or `BC7 ` (with the space) for BC7. The DX10 extended header (`DX10`) is not read: write BC7 with the
+  `BC7 ` FourCC instead. Keep pictures small: each one stays in the game's memory while it is held.
+- `ui_texture_status`: `SHVI_E_NOT_READY` while the game decodes it (a few frames), `SHVI_OK` once it has it,
+  `SHVI_E_FAILED` when the file did not decode or the name stayed in use; `shvi.log` says which.
+- `ui_texture_remove`, `module_unregister` and unloading the plugin let go of the picture: the game frees it once
+  nothing shows it any more. After a hot reload the plugin adds its pictures again under the same names; the host
+  waits (up to 10 s) for the game to free the old ones first.
+- At most 256 pictures at once (all plugins), 16 MiB a file. Up to 4 decode at the same time; the others wait.
+- This adds pictures. It does not replace one of the game's own pictures in place: point the UI at yours instead.
+- `SHVI_E_UNSUPPORTED` in the simulator, on PS5 today (its runtime has no backend for it yet; the PS5 FruitBasket
+  plugin paints into the game's textures itself), on hosts older than ABI 1.18, and on a build whose profile did not
+  find the game's texture loader (`shvi.log`: `gta6: ui textures`).
+
 ## ABI and versions
 
-`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.17 in this SDK). Every release ships an
+`shvi.h` is append-only (`SHVI_ABI_MAJOR`.`SHVI_ABI_MINOR`, 1.18 in this SDK). Every release ships an
 SDK, `shvi-sdk-<version>.tar.gz` / `.zip`. The shvi CLI repository (modpapi/shvi) builds a mod from every template
 against it. `shvi/version.h` (`SHVI_SDK_VERSION_STRING`, included by `shvi.h`) and the
 archive's `VERSION` and `ABI` files say which release you have. The CLI is released separately

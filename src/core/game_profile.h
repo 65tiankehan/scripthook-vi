@@ -9,6 +9,7 @@
 #include "online_guard.h"
 #include "pattern.h"
 #include "pe.h"
+#include "engine/ui_texture.h"
 
 #include <atomic>
 #include <memory>
@@ -118,6 +119,9 @@ public:
     // the thunk a layer rewrote that read into). nullptr when the profile does not know which. May fault on a
     // thread the title never ran on: the core calls it guarded.
     virtual void* GameTls() { return nullptr; }
+    // ABI 1.18 ui_texture_*: how this build puts a picture into a texture dictionary of its own (engine/ui_texture.h),
+    // or nullptr. Called on the game's script thread; the profile owns the backend.
+    virtual uitex::Backend* UiTextures() { return nullptr; }
     // ABI 1.12 ped_create: true when this build creates a ped through a script wrapper.
     virtual bool SupportsPedCreate() const { return false; }
     // Starts the creation through the game's own script wrapper and returns its Task (not yet finished).

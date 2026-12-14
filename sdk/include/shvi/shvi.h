@@ -75,7 +75,7 @@ extern "C" {
 #endif
 
 #define SHVI_ABI_MAJOR 1
-#define SHVI_ABI_MINOR 17
+#define SHVI_ABI_MINOR 18
 
 #define SHVI_OK               0
 #define SHVI_E_INVALID_ARG   -1
@@ -431,6 +431,39 @@ typedef struct shvi_api {
        script point callback. Check SHVI_API_HAS(api, script_point_unregister). */
     int       (*script_point_register)(void* module, uint64_t native, shvi_script_point_fn fn, void* user);
     int       (*script_point_unregister)(uint64_t native, shvi_script_point_fn fn, void* user);
+    /* --- ABI 1.18 ------------------------------------------------------ */
+    /* Pictures in the game's own UI. texture_load and draw_image draw over the finished frame; these put
+       a picture into a texture dictionary of the game's, so anything in the game that names a texture
+       by dictionary and texture name shows it: its menus and phone, notifications, the sprite natives.
+
+       ui_texture_add: gives the game the bytes of one PNG, JPEG or DDS file. A PNG becomes BGRA with its
+       alpha, a JPEG BC1 (opaque). A DDS keeps its format and needs a FourCC header the game reads: DXT1 to
+       DXT5, ATI1, ATI2, BC4U, BC5U, or "BC7 " for BC7; not the DX10 extended header. The game decodes it
+       into a new dictionary called `name` holding one texture also called `name`. name: 1 to 63 bytes of a-z, 0-9
+       and _, not one in use by any plugin; pick one only your plugin would (a prefix). The host copies
+       the bytes: free yours when it returns. module: SHVI_THIS_MODULE (the picture belongs to it: gone
+       when it is unloaded or calls module_unregister). *dictionary (when not NULL) receives the
+       dictionary's 64-bit key, for natives and game data that take the key rather than the name:
+       MurmurHash3 x64_128 (seed 0), low 64 bits, of the name. The texture's 32-bit hash inside the
+       dictionary is joaat(name).
+       It returns once the picture is queued; the game has it a few frames later (ui_texture_status).
+       If the game has a dictionary of that name already (its own, or yours from before a hot reload
+       that it has not freed yet), the host waits for it to go, up to 10 s. Any thread. Returns
+       SHVI_OK, SHVI_E_INVALID_ARG (a bad or used name, no data, under 16 bytes or over 16 MiB, or 256
+       pictures held already), SHVI_E_BLOCKED, or SHVI_E_UNSUPPORTED where the host does not know how
+       this game build loads pictures (the simulator, PS5 today, a build whose profile did not find
+       it). Check SHVI_API_HAS(api, ui_texture_add).
+
+       ui_texture_status: SHVI_OK once the game has the picture, SHVI_E_NOT_READY while it is on its
+       way, SHVI_E_FAILED when the game could not decode it or the name stayed in use (the log says
+       which; remove it to use the name again), SHVI_E_INVALID_ARG for a name not added. Any thread.
+
+       ui_texture_remove: the game lets go of the picture at the next frame and frees it once nothing
+       shows it any more. Any thread. SHVI_OK or SHVI_E_INVALID_ARG (a name not added). */
+    int       (*ui_texture_add)(void* module, const char* name, const void* data, uint32_t size,
+                                uint64_t* dictionary);
+    int       (*ui_texture_status)(const char* name);
+    int       (*ui_texture_remove)(const char* name);
 } shvi_api;
 
 /* Plugin entry points (exported by the plugin with these exact C names). */

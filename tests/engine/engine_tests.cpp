@@ -757,6 +757,190 @@ static void TestScriptPoints() {
     g_pointHost = nullptr;
 }
 
+// ---- ABI 1.18 ui_texture_*
+struct FakeTextures final : shvi::uitex::Backend {
+    struct Sent {
+        std::uint64_t key;
+        std::string name;
+        const std::uint8_t* data;
+        std::vector<std::uint8_t> bytes;  // what the data pointed at when it was sent
+    };
+    std::vector<std::uint64_t> taken;  // keys the "game" has
+    std::vector<Sent> sent;
+    std::vector<shvi::uitex::Progress> progress;  // by slot
+    std::vector<bool> reads;                      // by slot
+    std::vector<int> cancelled;
+    std::vector<std::uint32_t> kept, dropped;
+    int submitStatus = SHVI_OK;
+
+    bool Exists(std::uint64_t key) override { return std::find(taken.begin(), taken.end(), key) != taken.end(); }
+    int Submit(std::uint64_t key, std::string_view name, const std::uint8_t* data, std::size_t size,
+               int* slot) override {
+        if (submitStatus != SHVI_OK) return submitStatus;
+        sent.push_back({key, std::string(name), data, std::vector<std::uint8_t>(data, data + size)});
+        progress.push_back(shvi::uitex::Progress::Pending);
+        reads.push_back(true);
+        *slot = static_cast<int>(sent.size() - 1);
+        return SHVI_OK;
+    }
+    shvi::uitex::Progress Check(int slot) override { return progress[slot]; }
+    bool Keep(int slot, std::uint32_t* handle) override {
+        *handle = 0x1000u + static_cast<std::uint32_t>(slot);
+        kept.push_back(*handle);
+        return true;
+    }
+    void Cancel(int slot) override { cancelled.push_back(slot); }
+    bool Reads(int slot, const std::uint8_t*) override { return reads[slot]; }
+    void Drop(std::uint32_t handle) override { dropped.push_back(handle); }
+    bool Dropped(std::uint32_t h) const { return std::find(dropped.begin(), dropped.end(), h) != dropped.end(); }
+};
+
+static void TestUiTextures() {
+    static const std::uint8_t kPng[32] = {0x89, 'P', 'N', 'G', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+                                          13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28};
+    int ownerA = 0, ownerB = 0;
+    std::uint64_t key = 1;
+    {
+        Host h(Config());  // a platform with no way to load pictures
+        CHECK(h.Api()->ui_texture_add(&ownerA, "fb_icon", kPng, sizeof kPng, &key) == SHVI_E_UNSUPPORTED && key == 0);
+        CHECK(h.Api()->ui_texture_status("fb_icon") == SHVI_E_UNSUPPORTED);
+        CHECK(h.Api()->ui_texture_remove("fb_icon") == SHVI_E_UNSUPPORTED);
+    }
+    // The dictionary key is the game's: these two were read back from the game's own hash (xbox-1.0.2.1).
+    CHECK(shvi::uitex::DictionaryKey("shvi_uitex_png") == 0x87410E341CF01324ull);
+    CHECK(shvi::uitex::DictionaryKey("shvi_uitex_dds_longer_name") == 0x08EEC8DBABDA1954ull);
+
+    g_lines.clear();
+    g_now = 1000;
+    FakeTextures fake;
+    HostConfig cfg = Config();
+    cfg.uiTextures = &fake;
+    Host h(cfg);
+    const shvi_api* api = h.Api();
+
+    // Arguments are checked before anything is queued.
+    const std::string longName(64, 'a');
+    CHECK(api->ui_texture_add(&ownerA, nullptr, kPng, sizeof kPng, &key) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_add(&ownerA, "", kPng, sizeof kPng, &key) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_add(&ownerA, "Fb_icon", kPng, sizeof kPng, &key) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_add(&ownerA, "fb-icon", kPng, sizeof kPng, &key) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_add(&ownerA, longName.c_str(), kPng, sizeof kPng, &key) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_add(&ownerA, longName.c_str() + 1, kPng, sizeof kPng, &key) == SHVI_OK);  // 63 bytes
+    CHECK(api->ui_texture_remove(longName.c_str() + 1) == SHVI_OK);
+    CHECK(api->ui_texture_add(&ownerA, "fb_icon", nullptr, sizeof kPng, &key) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_add(&ownerA, "fb_icon", kPng, 15, &key) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_status("fb_icon") == SHVI_E_INVALID_ARG);
+    h.Frame();
+    CHECK(fake.sent.empty());
+
+    // Added: the host keeps its own copy, so the plugin's buffer can go at once.
+    std::vector<std::uint8_t> mine(kPng, kPng + sizeof kPng);
+    CHECK(api->ui_texture_add(&ownerA, "shvi_uitex_png", mine.data(), static_cast<std::uint32_t>(mine.size()),
+                              &key) == SHVI_OK);
+    CHECK(key == 0x87410E341CF01324ull);
+    CHECK(api->ui_texture_add(&ownerB, "shvi_uitex_png", kPng, sizeof kPng, nullptr) == SHVI_E_INVALID_ARG);  // in use
+    std::fill(mine.begin(), mine.end(), std::uint8_t{0});
+    CHECK(api->ui_texture_status("shvi_uitex_png") == SHVI_E_NOT_READY);
+    h.Frame();
+    CHECK(fake.sent.size() == 1 && fake.sent[0].key == key && fake.sent[0].name == "shvi_uitex_png");
+    CHECK(fake.sent[0].bytes == std::vector<std::uint8_t>(kPng, kPng + sizeof kPng));
+    CHECK(api->ui_texture_status("shvi_uitex_png") == SHVI_E_NOT_READY);
+    h.Frame();
+    CHECK(fake.sent.size() == 1);  // submitted once
+    fake.progress[0] = shvi::uitex::Progress::Ready;
+    h.Frame();
+    CHECK(fake.kept.size() == 1 && api->ui_texture_status("shvi_uitex_png") == SHVI_OK);
+    CHECK(Logged("shvi_uitex_png is in the game's textures"));
+    // The copy stays while the game may still read it, then goes.
+    CHECK(h.uiTexturesForTest().StaleCount() == 1);
+    h.Frame();
+    CHECK(h.uiTexturesForTest().StaleCount() == 1);
+    fake.reads[0] = false;
+    h.Frame();
+    CHECK(h.uiTexturesForTest().StaleCount() == 0);
+
+    // Removed: the game lets go at the next frame. The name is free at once.
+    CHECK(api->ui_texture_remove("shvi_uitex_png") == SHVI_OK);
+    CHECK(api->ui_texture_status("shvi_uitex_png") == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_remove("shvi_uitex_png") == SHVI_E_INVALID_ARG);
+    CHECK(fake.dropped.empty());
+    // Added again in the same frame (a hot reload): the old one is let go first, the new one waits for the game
+    // to free the dictionary, then goes.
+    CHECK(api->ui_texture_add(&ownerA, "shvi_uitex_png", kPng, sizeof kPng, nullptr) == SHVI_OK);
+    fake.taken.push_back(key);
+    h.Frame();
+    CHECK(fake.Dropped(0x1000) && fake.sent.size() == 1);
+    fake.taken.clear();
+    h.Frame();
+    CHECK(fake.sent.size() == 2 && fake.sent[1].name == "shvi_uitex_png");
+    fake.progress[1] = shvi::uitex::Progress::Ready;
+    h.Frame();
+    CHECK(api->ui_texture_status("shvi_uitex_png") == SHVI_OK);
+
+    // A name the game has and keeps: FAILED after 10 s, without asking the game to decode anything.
+    const std::uint64_t taken = shvi::uitex::DictionaryKey("game_owned");
+    fake.taken.push_back(taken);
+    CHECK(api->ui_texture_add(&ownerA, "game_owned", kPng, sizeof kPng, nullptr) == SHVI_OK);
+    h.Frame();
+    g_now += 9000;
+    h.Frame();
+    CHECK(api->ui_texture_status("game_owned") == SHVI_E_NOT_READY);
+    g_now += 2000;
+    h.Frame();
+    CHECK(api->ui_texture_status("game_owned") == SHVI_E_FAILED && Logged("game_owned not shown"));
+    CHECK(fake.sent.size() == 2);
+    CHECK(api->ui_texture_remove("game_owned") == SHVI_OK);
+
+    // A file the game cannot decode: the request is given back, FAILED.
+    CHECK(api->ui_texture_add(&ownerA, "broken", kPng, sizeof kPng, nullptr) == SHVI_OK);
+    h.Frame();
+    const int brokenSlot = static_cast<int>(fake.sent.size() - 1);
+    fake.progress[brokenSlot] = shvi::uitex::Progress::Failed;
+    h.Frame();
+    CHECK(api->ui_texture_status("broken") == SHVI_E_FAILED);
+    CHECK(std::find(fake.cancelled.begin(), fake.cancelled.end(), brokenSlot) != fake.cancelled.end());
+    CHECK(api->ui_texture_remove("broken") == SHVI_OK);
+
+    // No free request in the game: it waits and goes once there is one.
+    fake.submitStatus = SHVI_E_NOT_READY;
+    CHECK(api->ui_texture_add(&ownerA, "later", kPng, sizeof kPng, nullptr) == SHVI_OK);
+    const std::size_t before = fake.sent.size();
+    h.Frame();
+    h.Frame();
+    CHECK(fake.sent.size() == before && api->ui_texture_status("later") == SHVI_E_NOT_READY);
+    fake.submitStatus = SHVI_OK;
+    h.Frame();
+    CHECK(fake.sent.size() == before + 1);
+    CHECK(api->ui_texture_remove("later") == SHVI_OK);
+    h.Frame();  // decoding when removed: the request is given back
+    CHECK(fake.cancelled.back() == static_cast<int>(before));
+
+    // At most a few decode at once: the game's own pictures share its requests.
+    const char* many[] = {"m0", "m1", "m2", "m3", "m4", "m5"};
+    for (const char* n : many) CHECK(api->ui_texture_add(&ownerB, n, kPng, sizeof kPng, nullptr) == SHVI_OK);
+    const std::size_t first = fake.sent.size();
+    h.Frame();
+    CHECK(fake.sent.size() == first + shvi::uitex::kMaxDecoding);
+    fake.progress[first] = shvi::uitex::Progress::Ready;
+    h.Frame();
+    CHECK(fake.sent.size() == first + shvi::uitex::kMaxDecoding + 1);
+
+    // The plugin goes: its shown pictures are let go, its pending ones given back, other plugins' stay.
+    CHECK(api->ui_texture_add(&ownerA, "a_keeps", kPng, sizeof kPng, nullptr) == SHVI_OK);
+    api->module_unregister(&ownerB);
+    const std::size_t cancelledBefore = fake.cancelled.size();
+    h.Frame();
+    CHECK(fake.Dropped(0x1000u + static_cast<std::uint32_t>(first)));
+    CHECK(fake.cancelled.size() > cancelledBefore);
+    for (const char* n : many) CHECK(api->ui_texture_status(n) == SHVI_E_INVALID_ARG);
+    CHECK(api->ui_texture_status("a_keeps") == SHVI_E_NOT_READY);
+
+    // The online guard: nothing more.
+    h.Block("test");
+    CHECK(api->ui_texture_add(&ownerA, "after", kPng, sizeof kPng, nullptr) == SHVI_E_BLOCKED);
+    CHECK(api->ui_texture_status("a_keeps") == SHVI_E_BLOCKED);
+}
+
 int main() {
     TestScheduler();
     TestHost();
@@ -771,6 +955,7 @@ int main() {
     TestGameCode();
     TestGameHook();
     TestScriptPoints();
+    TestUiTextures();
     if (g_failures) {
         std::printf("%d check(s) failed\n", g_failures);
         return 1;

@@ -384,5 +384,25 @@ inline int script_point_unregister(std::uint64_t native, shvi_script_point_fn fn
                ? a->script_point_unregister(native, fn, user)
                : SHVI_E_UNSUPPORTED;
 }
+// ABI 1.18. A PNG, JPEG or DDS file's bytes as a texture dictionary of the game's, called `name` (a-z 0-9 _),
+// holding one texture also called `name`: the game's UI and sprite natives show it by those names. The host copies
+// the bytes; the game has the picture a few frames later (ui_texture_status). Removed with the plugin.
+inline int ui_texture_add(const char* name, const void* data, std::uint32_t size, std::uint64_t* dictionary = nullptr) {
+    const shvi_api* a = api();
+    if (dictionary) *dictionary = 0;
+    return a && SHVI_API_HAS(a, ui_texture_add) && a->ui_texture_add
+               ? a->ui_texture_add(SHVI_THIS_MODULE, name, data, size, dictionary)
+               : SHVI_E_UNSUPPORTED;
+}
+inline int ui_texture_status(const char* name) {
+    const shvi_api* a = api();
+    return a && SHVI_API_HAS(a, ui_texture_status) && a->ui_texture_status ? a->ui_texture_status(name)
+                                                                           : SHVI_E_UNSUPPORTED;
+}
+inline int ui_texture_remove(const char* name) {
+    const shvi_api* a = api();
+    return a && SHVI_API_HAS(a, ui_texture_remove) && a->ui_texture_remove ? a->ui_texture_remove(name)
+                                                                           : SHVI_E_UNSUPPORTED;
+}
 
 }  // namespace shvi

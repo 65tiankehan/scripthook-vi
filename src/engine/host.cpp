@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -153,6 +154,24 @@ struct HostAbi {
         if (!base) return nullptr;
         if (size) *size = n;
         return base;
+    }
+    // ABI 1.18: the registry (ui_texture.h) checks and queues; the platform's backend runs from Frame.
+    static int UiTextureAdd(void* module, const char* name, const void* data, std::uint32_t size,
+                            std::uint64_t* key) {
+        if (key) *key = 0;
+        if (!g_host) return SHVI_E_NOT_READY;
+        if (H().Blocked()) return SHVI_E_BLOCKED;
+        return H().uiTextures_.Add(H().OwnerOf(module), name, data, size, key);
+    }
+    static int UiTextureStatus(const char* name) {
+        if (!g_host) return SHVI_E_NOT_READY;
+        if (H().Blocked()) return SHVI_E_BLOCKED;
+        return H().uiTextures_.Status(name);
+    }
+    static int UiTextureRemove(const char* name) {
+        if (!g_host) return SHVI_E_NOT_READY;
+        if (H().Blocked()) return SHVI_E_BLOCKED;
+        return H().uiTextures_.Remove(name);
     }
     // ABI 1.15: the platform's answer for the title's TLS block, when it gave a way to find it (HostConfig::gameTls).
     static void* GameTls() {
@@ -447,6 +466,13 @@ Host::Host(HostConfig cfg)
     api_.native_hash_from_id = &HostAbi::NativeHashFromId;
     api_.script_point_register = &HostAbi::ScriptPointRegister;
     api_.script_point_unregister = &HostAbi::ScriptPointUnregister;
+    api_.ui_texture_add = &HostAbi::UiTextureAdd;
+    api_.ui_texture_status = &HostAbi::UiTextureStatus;
+    api_.ui_texture_remove = &HostAbi::UiTextureRemove;
+    if (cfg_.uiTextures) {
+        uiTextures_.SetLog([this](const std::string& m) { Log("%s", m.c_str()); });
+        uiTextures_.SetBackend(cfg_.uiTextures);
+    }
 }
 
 Host::~Host() {
@@ -489,6 +515,12 @@ void Host::Frame() {
     for (auto& t : ticks) reinterpret_cast<shvi_tick_fn>(t.fn)(t.user);
     inTick_ = false;
     scheduler_.Tick();
+    // After every plugin ran: pictures added this frame go to the game, removed ones are let go.
+    if (!Blocked())
+        uiTextures_.Pump(cfg_.clock ? cfg_.clock()
+                                    : static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                          std::chrono::steady_clock::now().time_since_epoch())
+                                                                     .count()));
 }
 
 void Host::Key(std::uint32_t vk, bool down) {
@@ -527,6 +559,7 @@ void Host::RemoveHooks(void* owner) {
 void Host::RemoveOwner(void* owner) {
     RemoveHooks(owner);  // before the plugin's detours go away
     RemovePoints(owner);
+    uiTextures_.RemoveOwner(owner);
     scheduler_.RemoveOwner(owner);
     std::lock_guard lock(cbMutex_);
     auto gone = [owner](const Callback& c) { return c.owner == owner; };

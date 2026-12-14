@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/modpapi/scripthook-vi/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/modpapi/scripthook-vi"></a>
   <img alt="status" src="https://img.shields.io/badge/status-pre--alpha-orange">
-  <img alt="abi" src="https://img.shields.io/badge/ABI-1.17-blue">
+  <img alt="abi" src="https://img.shields.io/badge/ABI-1.18-blue">
   <img alt="target" src="https://img.shields.io/badge/target-GTA%20VI%201.0.2.1%20(Xbox%20Series%20exe)-lightgrey">
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
   <img alt="scope" src="https://img.shields.io/badge/scope-story%20mode%20%2F%20offline%20only-green">
@@ -196,7 +196,7 @@ shvi package                  # dist/<mod>-<version>-pc.zip
 
 - **Templates**: `blank` (C or C++), `menu`, `trainer` (a mod-menu trainer whose features appear only when the
   running build binds their natives). Each one is generated, built and run in CI on Windows and Linux.
-- **SDK**: `sdk/include` (the C ABI and C++ layers, ABI 1.17) plus `sdk/cmake/ShviMod.cmake` (`shvi_add_mod()`).
+- **SDK**: `sdk/include` (the C ABI and C++ layers, ABI 1.18) plus `sdk/cmake/ShviMod.cmake` (`shvi_add_mod()`).
   Mods register with `SHVI_THIS_MODULE`; `shvi/platform.h` gives the data folder on each platform.
 - **Portable engine** (`src/engine`): the `shvi_api` table, a fiber/ucontext script scheduler, the plugin loader.
   The simulator uses it; the Windows core keeps its in-game verified implementation of the same ABI.
@@ -344,7 +344,7 @@ Legend: ✅ done and verified in game · 🧪 done, unit-tested, not yet confirm
 
 ```
  plugins (.asi)            samples/trainer, samples/menu_demo, samples/hello_engine, samples/script_tasks
-     │  C ABI  shvi.h (ABI 1.17)
+     │  C ABI  shvi.h (ABI 1.18)
  ┌───┴──────────────────────────────────────────────────────────────────────────────┐
  │ src/core (generic)                                                               │
  │  loader/hosted start · scanner + PE mapper · invoker · fibers · online guard     │
@@ -550,6 +550,9 @@ shvi::draw_image(logo, 0.02f, 0.30f, 0.12f, 0.0f, 0xFFFFFF80u);  // rgba tint: h
   logged once in `shvi.log` and never drawn. Textures belong to the plugin and are freed when it unloads.
 - `draw_image` draws like `UI_DRAW_RECT`, in call order with rects and text: coordinates are 0..1 of the
   screen, script and tick callbacks only. The PS5 renderers skip images.
+- `draw_image` draws over the finished frame. To put a picture inside the game's own UI (its phone, menus,
+  notifications, sprite natives), give it to the game as a texture dictionary with `ui_texture_add` (ABI 1.18,
+  [docs/SDK.md](docs/SDK.md#pictures-in-the-games-ui-abi-118)).
 
 ### Hot reload
 
@@ -565,7 +568,8 @@ For plugin development on Windows, create an empty `<game>\shvi\hot_reload.on`. 
 The unload of a plugin:
 
 1. calls its optional `shvi_plugin_unload` export;
-2. removes its scripts, tick, keyboard and present callbacks, and its images (`texture_load`);
+2. removes its scripts, tick, keyboard and present callbacks, its images (`texture_load`), and its pictures in the
+   game's UI (`ui_texture_add`: the game frees each once nothing shows it);
 3. frees its script fibers at once;
 4. waits for a keyboard callback that is still running on the window thread;
 5. calls `FreeLibrary`.

@@ -51,6 +51,7 @@
 #include "games/gta6/vi_task_arena.h"
 #include "games/gta6/vi_thread_context.h"
 #include "games/gta6/vi_ui_adapters.h"
+#include "games/gta6/vi_ui_texture.h"
 #include "core/native_table.h"
 #include "engine/draw.h"
 
@@ -125,6 +126,11 @@ constexpr std::string_view kStreamingMapInsert = "streaming_name_map_insert"; //
 constexpr std::string_view kObjectiveSetText = "hud_objective_set_text"; // (objective*, const char*)
 constexpr std::string_view kHudMessageCtor = "hud_message_ctor";         // msg*(msg*, fields*, scriptObject*)
 constexpr std::string_view kStringAssign = "game_string_assign";         // (char** field, const char*)
+// UI textures (ABI 1.18, vi_ui_texture.h): the game's in-memory texture loader and the texture store
+constexpr std::string_view kUiTexScript = "ui_texture_script";       // anchor in the script download's update
+constexpr std::string_view kUiTexRemoveRef = "ui_texture_remove_ref"; // (u32 store, u32 slot, u32 kind)
+constexpr std::string_view kUiTexStoreMap = "ui_texture_store_map";   // anchor: the texture store's name map read
+constexpr std::string_view kUiTexRequest = "ui_texture_request";      // int(mgr*, int* slot, const desc*)
 constexpr std::size_t kModuleSlotFind = 2;   // (module, strIndex* out, {u32 kind, u32 hash}*) -> 0x3FFFFF if absent
 constexpr std::size_t kModuleSlotAdd = 28;   // (module, strIndex* out, u32 hash), ScriptStore 0x142994200
 }  // namespace target
@@ -375,6 +381,34 @@ std::vector<scan::Target> XboxTargets() {
                  {{"56 57 48 83 EC 28 48 89 CE 48 89 D1 BA FF FF FF FF E8 ? ? ? ? 48 8B 0E 48 85 C9 75 0A 48 89 06 "
                    "48 83 C4 28 5F 5E C3",
                    {}, "0x140C1B970, Xbox ts 1794606036"}},
+                 false});
+    // UI textures: the script download's update (0x14274EA70) at 0x14274EABA. Its calls, by offset from the hit:
+    // mgr global +0x3, failed +0x8, release +0x1C, ready +0x2B, handle +0x42, store id global +0x5B, add_ref +0x66.
+    t.push_back({target::kUiTexScript,
+                 {{"48 8B 0D ? ? ? ? E8 ? ? ? ? 48 8B 0D ? ? ? ? 41 8B 57 08 84 C0 74 0F E8 ? ? ? ? "
+                   "41 C7 47 08 FF FF FF FF EB ? E8 ? ? ? ? 84 C0 74 ? 48 8B 0D ? ? ? ? 45 8B 47 08 48 89 FA "
+                   "E8 ? ? ? ? 8B 54 24 2C 89 D0 41 89 57 0C F7 D0 A9 FF FF 3F 00 74 ? 8B 0D ? ? ? ? "
+                   "41 B8 02 00 00 00 E8",
+                   {}, "0x14274EABA, Xbox ts 1794606036"}},
+                 false});
+    // Its release path (0x14274EB90): refcount, then remove_ref(store, slot, 2) at +0x2B. 0x14274D730 has the same
+    // calls; the bytes after them tell the two apart.
+    t.push_back({target::kUiTexRemoveRef,
+                 {{"89 E9 E8 ? ? ? ? 84 C0 74 ? 8B 0D ? ? ? ? 89 EA E8 ? ? ? ? 85 C0 74 ? 8B 0D ? ? ? ? 89 EA "
+                   "41 B8 02 00 00 00 E8 ? ? ? ? 48 89 F1 48 89 FA E8",
+                   {Add(0x2B), Rip()}, "0x14528D980, Xbox ts 1794606036"}},
+                 false});
+    // The loader's "is this key in the store" (0x14274E750) at 0x14274E784: count +0x12, heads +0x19, nodes +0x30.
+    t.push_back({target::kUiTexStoreMap,
+                 {{"4C 8B 9E D8 00 00 00 4D 85 DB 0F 84 ? ? ? ? 8B 1D ? ? ? ? 48 8B 3D ? ? ? ? 4C 89 C0 31 D2 "
+                   "48 F7 F3 8B 14 97 83 FA FF 74 ? 48 8B 05",
+                   {}, "0x14274E784, Xbox ts 1794606036"}},
+                 false});
+    // push r15, r14, rsi, rdi, rbp, rbx; sub rsp,48h; *slot = -1; desc->key == 0?; ...
+    t.push_back({target::kUiTexRequest,
+                 {{"41 57 41 56 56 57 55 53 48 83 EC 48 C7 02 FF FF FF FF 49 83 38 00 0F 84 ? ? ? ? 4C 89 C7 31 C0 "
+                   "41 3A 40 17 0F 80",
+                   {}, "0x14274DD60, Xbox ts 1794606036"}},
                  false});
     return t;
 }
@@ -2020,6 +2054,7 @@ public:
         instances_ = r.Get(target::kInstances);
         LoadNativeTable(host, exe);
         InstallHudText(r);
+        InstallUiTextures(r);
         ConfigureThreadContext(host, r);
         SHVI_LOG("gta6: game-ready signal: player ped global %p%s", reinterpret_cast<void*>(playerPed_),
                  playerPed_ ? "" : " NOT FOUND (plugins stay off)");
@@ -2459,6 +2494,8 @@ public:
     }
     // ABI 1.15: only once a known site showed how this image reads its TLS (ResolveTlsThunk).
     void* GameTls() override { return g_tlsKnown ? reinterpret_cast<void*>(EngineTlsBlock()) : nullptr; }
+    // ABI 1.18: only when every piece of the loader was found (InstallUiTextures).
+    uitex::Backend* UiTextures() override { return uiTextures_.get(); }
     int OwnerTick() override {
         if (!g_ownerCheckBase || !t_tickThread) return SHVI_OK;  // a build whose owner check we do not know: as before
         if (SehOwnerMayCreate()) return SHVI_OK;
@@ -2728,6 +2765,34 @@ private:
     rage::ViNativeHandler hudMessageClear_ = nullptr;
     NativeTable natives_;  // as loaded, when the build matched (the console and tracer)
     bool haveNatives_ = false;
+    std::unique_ptr<gta6::uitex::Backend> uiTextures_;
+
+    // The rel32 at `at` (a call's or a RIP-relative operand's), as an absolute address.
+    static std::uintptr_t Rel32(std::uintptr_t at) {
+        std::int32_t rel;
+        std::memcpy(&rel, reinterpret_cast<const void*>(at), 4);
+        return at + 4 + rel;
+    }
+    void InstallUiTextures(const scan::Report& r) {
+        const std::uintptr_t script = r.Get(target::kUiTexScript), map = r.Get(target::kUiTexStoreMap);
+        gta6::uitex::Functions f;
+        if (script && map) {
+            f.manager = Rel32(script + 0x3);
+            f.failed = reinterpret_cast<decltype(f.failed)>(Rel32(script + 0x8));
+            f.release = reinterpret_cast<decltype(f.release)>(Rel32(script + 0x1C));
+            f.ready = reinterpret_cast<decltype(f.ready)>(Rel32(script + 0x2B));
+            f.handle = reinterpret_cast<decltype(f.handle)>(Rel32(script + 0x42));
+            f.storeId = Rel32(script + 0x5B);
+            f.addRef = reinterpret_cast<decltype(f.addRef)>(Rel32(script + 0x66));
+            f.mapCount = Rel32(map + 0x12);
+            f.mapHeads = Rel32(map + 0x19);
+            f.mapNodes = Rel32(map + 0x30);
+        }
+        f.removeRef = reinterpret_cast<decltype(f.removeRef)>(r.Get(target::kUiTexRemoveRef));
+        f.request = reinterpret_cast<decltype(f.request)>(r.Get(target::kUiTexRequest));
+        if (f.Valid()) uiTextures_ = std::make_unique<gta6::uitex::Backend>(f);
+        SHVI_LOG("gta6: ui textures (ABI 1.18): %s", uiTextures_ ? "the game's texture loader found" : "off (not found)");
+    }
 };
 
 class Gta6PcPlaceholder final : public GameProfile {

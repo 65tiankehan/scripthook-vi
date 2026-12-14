@@ -38,6 +38,7 @@ const stage = join(outDir, name);
 const INCLUDE = [
   "sdk",
   "src/engine",
+  "src/script/hash.h",  // the engine's ui_texture.h names dictionaries with it
   "tools/sim",
   "samples",
   "docs/SDK.md",
