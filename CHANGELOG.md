@@ -4,6 +4,20 @@ Every release has a `## [x.y.z]` section here. From 0.1.0 on, release-please wri
 PR titles merged since the last release (see `docs/VERSIONING.md`), and the release workflow publishes
 the section as the release notes. Don't edit this file by hand.
 
+## [0.7.0](https://github.com/modpapi/scripthook-vi/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+
+### Features
+
+* **hosts:** let the platform give the portable host a game_hook backend ([#57](https://github.com/modpapi/scripthook-vi/issues/57)) ([4d0395c](https://github.com/modpapi/scripthook-vi/commit/4d0395cc488a5a9609302e5f60178529161ae191))
+
+
+### Fixes
+
+* **core:** prevent crashes and missed reloads in Lua and JavaScript ([#55](https://github.com/modpapi/scripthook-vi/issues/55)) ([ccfdeca](https://github.com/modpapi/scripthook-vi/commit/ccfdeca2edee482dae50e2236e0b209999519861))
+* **core:** skip unreadable script entries instead of the whole scan ([#59](https://github.com/modpapi/scripthook-vi/issues/59)) ([265b7c8](https://github.com/modpapi/scripthook-vi/commit/265b7c8950d90535849d75fe540421127f3e40d9))
+* **dotnet:** retry loading temporarily locked script assemblies ([#56](https://github.com/modpapi/scripthook-vi/issues/56)) ([56213cd](https://github.com/modpapi/scripthook-vi/commit/56213cd2d274c4b1f4d1f5d18bb6b317300c32d8))
+
 ## [0.6.0](https://github.com/modpapi/scripthook-vi/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 
