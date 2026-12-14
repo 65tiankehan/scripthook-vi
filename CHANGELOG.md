@@ -4,6 +4,13 @@ Every release has a `## [x.y.z]` section here. From 0.1.0 on, release-please wri
 PR titles merged since the last release (see `docs/VERSIONING.md`), and the release workflow publishes
 the section as the release notes. Don't edit this file by hand.
 
+## [0.8.1](https://github.com/modpapi/scripthook-vi/compare/v0.8.0...v0.8.1) (2026-12-14)
+
+
+### Fixes
+
+* **release:** leave the menu_demo sample out of the player zips ([#66](https://github.com/modpapi/scripthook-vi/issues/66)) ([d225b9a](https://github.com/modpapi/scripthook-vi/commit/d225b9ad49ff184284232e04532b8d43d7a4f035))
+
 ## [0.8.0](https://github.com/modpapi/scripthook-vi/compare/v0.7.0...v0.8.0) (2026-12-14)
 
 
