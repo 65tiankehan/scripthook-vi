@@ -8,12 +8,16 @@
 #pragma once
 #include "env.h"
 
+#include <array>
 #include <atomic>
-#include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace shvi::script {
@@ -44,23 +48,39 @@ public:
     std::vector<std::filesystem::path> Discover() const;
 
 private:
+    struct FileId {
+        std::uint64_t volume;
+        std::array<std::uint64_t, 2> index;
+        bool operator==(const FileId&) const = default;
+    };
+    struct FileStamp {
+        std::uint64_t modified;
+        std::uint64_t size;
+        std::optional<FileId> id;
+
+        bool ChangedSince(const FileStamp& previous) const {
+            return modified != previous.modified || size != previous.size || (id && previous.id && id != previous.id);
+        }
+    };
     struct Instance {
-        std::filesystem::path path;
-        std::filesystem::file_time_type stamp{};
+        FileStamp stamp{};
         std::atomic<bool> stop{false}, done{false};
         Manager* owner = nullptr;
     };
+    using Instances = std::map<std::filesystem::path, Instance>;
+    static std::optional<FileStamp> ReadStamp(const std::filesystem::path& path);
     static void SupervisorMain(void* self);
     static void InstanceMain(void* inst);
     void Supervise();
+    void Refresh(const std::vector<std::filesystem::path>& found);
+    std::vector<std::filesystem::path> Discover(std::error_code& ec) const;
     bool HasExt(const std::filesystem::path& p) const;
-    bool Newer(const Instance& i, std::filesystem::file_time_type* stamp) const;
 
     Env& env_;
     ManagerConfig cfg_;
     std::filesystem::path dir_;
     void* module_ = nullptr;
-    std::vector<std::unique_ptr<Instance>> instances_;
+    Instances instances_;
     std::atomic<bool> shutdown_{false};
     bool reload_ = true;
 };
