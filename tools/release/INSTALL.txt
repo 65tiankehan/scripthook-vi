@@ -30,7 +30,7 @@ never starts there (no shvi.log at all).
      <mods>\ScriptHookVI.dll
      <mods>\shvi\shvi_crash.exe
      <mods>\shvi\natives\1794606036.json
-     <mods>\shvi\plugins\trainer.asi, menu_demo.asi, hello_engine.asi
+     <mods>\shvi\plugins\trainer.asi, hello_engine.asi
 3. Start the game under the layer as usual (larp: series-x.cmd / series-s.cmd, or linux/run.sh).
    Press F4 for the trainer.
 4. Check <mods>\shvi\shvi.log. It should show "(mods-folder start)".
@@ -57,6 +57,10 @@ Switch files (empty files in the shvi folder)
   overlay.off       no overlay
   crash_report.off  no crash reports
   overlay_test.on   draw a magenta rectangle every frame (checks the overlay)
+
+Upgrading from 0.8.0 or older? Delete shvi\plugins\menu_demo.asi (and menu_demo.pdb). That SDK
+sample also opens on F4 and draws its menu and status line over the trainer's. Copying a new zip
+over the old files leaves it in place.
 
 Uninstall: delete ScriptHookVI.dll (or dinput8.dll / xinput1_4.dll) and the shvi folder.
 

@@ -131,6 +131,8 @@ add_executable(shvi_scan tools/scan/main.cpp)
 target_link_libraries(shvi_scan PRIVATE shvi_profiles)
 
 # Samples are built with the SDK's shvi_add_mod(), exactly like a mod made with the shvi CLI.
+# menu_demo is not installed into the player layouts below: it opens on F4 and draws at the trainer's
+# place, so with both in shvi\plugins the two menus and status lines draw over each other (#65).
 shvi_add_mod(hello_engine SOURCES samples/hello_engine/hello_engine.c NO_INSTALL)
 shvi_add_mod(menu_demo SOURCES samples/menu_demo/menu_demo.cpp NO_INSTALL)
 # ABI 1.9: script contexts, script arrays and native tasks.
@@ -169,8 +171,8 @@ endif()
 install(TARGETS shvi_proxy_dinput8 RUNTIME DESTINATION game)
 install(TARGETS shvi_core shvi_crash RUNTIME DESTINATION game/shvi)
 install(FILES $<TARGET_PDB_FILE:shvi_core> $<TARGET_PDB_FILE:shvi_crash> DESTINATION game/shvi OPTIONAL)
-install(TARGETS hello_engine menu_demo trainer RUNTIME DESTINATION game/shvi/plugins)
-install(FILES $<TARGET_PDB_FILE:hello_engine> $<TARGET_PDB_FILE:menu_demo> $<TARGET_PDB_FILE:trainer> DESTINATION game/shvi/plugins OPTIONAL)
+install(TARGETS hello_engine trainer RUNTIME DESTINATION game/shvi/plugins)
+install(FILES $<TARGET_PDB_FILE:hello_engine> $<TARGET_PDB_FILE:trainer> DESTINATION game/shvi/plugins OPTIONAL)
 install(TARGETS shvi_pick_proxy shvi_scan RUNTIME DESTINATION tools)
 install(FILES sdk/include/shvi/shvi.h sdk/include/shvi/version.h sdk/include/shvi/shvi.hpp sdk/include/shvi/ui.hpp
               sdk/include/shvi/vi_ui.hpp sdk/include/shvi/natives_vi.hpp DESTINATION sdk/include/shvi)
@@ -181,8 +183,8 @@ if(TARGET shvi_proxy_xinput1_4)
   install(TARGETS shvi_proxy_xinput1_4 RUNTIME DESTINATION runner)
   install(TARGETS shvi_core shvi_crash RUNTIME DESTINATION runner/shvi)
   install(FILES $<TARGET_PDB_FILE:shvi_core> $<TARGET_PDB_FILE:shvi_crash> DESTINATION runner/shvi OPTIONAL)
-  install(TARGETS hello_engine menu_demo trainer RUNTIME DESTINATION runner/shvi/plugins)
-  install(FILES $<TARGET_PDB_FILE:hello_engine> $<TARGET_PDB_FILE:menu_demo> $<TARGET_PDB_FILE:trainer> DESTINATION runner/shvi/plugins OPTIONAL)
+  install(TARGETS hello_engine trainer RUNTIME DESTINATION runner/shvi/plugins)
+  install(FILES $<TARGET_PDB_FILE:hello_engine> $<TARGET_PDB_FILE:trainer> DESTINATION runner/shvi/plugins OPTIONAL)
   install(FILES crossmap/gta6_xbox_1.0.2.1.json DESTINATION runner/shvi/natives RENAME 1794606036.json)
 endif()
 # Mods-folder layout: dist/mods/* goes into the mods folder of a layer that loads every DLL there
@@ -191,8 +193,8 @@ install(TARGETS shvi_core RUNTIME DESTINATION mods)
 install(FILES $<TARGET_PDB_FILE:shvi_core> DESTINATION mods OPTIONAL)
 install(TARGETS shvi_crash RUNTIME DESTINATION mods/shvi)
 install(FILES $<TARGET_PDB_FILE:shvi_crash> DESTINATION mods/shvi OPTIONAL)
-install(TARGETS hello_engine menu_demo trainer RUNTIME DESTINATION mods/shvi/plugins)
-install(FILES $<TARGET_PDB_FILE:hello_engine> $<TARGET_PDB_FILE:menu_demo> $<TARGET_PDB_FILE:trainer> DESTINATION mods/shvi/plugins OPTIONAL)
+install(TARGETS hello_engine trainer RUNTIME DESTINATION mods/shvi/plugins)
+install(FILES $<TARGET_PDB_FILE:hello_engine> $<TARGET_PDB_FILE:trainer> DESTINATION mods/shvi/plugins OPTIONAL)
 install(FILES crossmap/gta6_xbox_1.0.2.1.json DESTINATION mods/shvi/natives RENAME 1794606036.json)
 
 # ---------------------------------------------------------------- NativeDB pipeline (Phase 4b)

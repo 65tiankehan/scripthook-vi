@@ -1,6 +1,7 @@
 // Sample plugin (C++, ABI 1): a mod menu with shvi/ui.hpp, drawn through the
 // GTA VI engine backend (shvi/vi_ui.hpp).
-// Build output: menu_demo.asi -> <game>\shvi\plugins\
+// Build output: menu_demo.asi. The player zips leave it out: it opens on F4 and draws where the
+// trainer does, so the two would draw over each other. Copy it to <game>\shvi\plugins\ yourself.
 //
 // F4 opens/closes. Numpad 8/2 or arrow keys move, 4/6 or left/right change a
 // value, 5/Enter selects, 0/Backspace goes back.
