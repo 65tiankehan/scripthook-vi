@@ -4,6 +4,16 @@ Every release has a `## [x.y.z]` section here. From 0.1.0 on, release-please wri
 PR titles merged since the last release (see `docs/VERSIONING.md`), and the release workflow publishes
 the section as the release notes. Don't edit this file by hand.
 
+## [0.8.0](https://github.com/modpapi/scripthook-vi/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+
+### Features
+
+* **sdk:** game_tls returns the game's TLS block, also under VODKA and VIctory ([#60](https://github.com/modpapi/scripthook-vi/issues/60)) ([4caa18c](https://github.com/modpapi/scripthook-vi/commit/4caa18cd1181c2da4fcf92125d0964643bb2c209))
+* **sdk:** map a native's handler id to its engine hash (native_hash_from_id) ([#61](https://github.com/modpapi/scripthook-vi/issues/61)) ([3c9dca8](https://github.com/modpapi/scripthook-vi/commit/3c9dca87679f6106848f9039dacbbb7a895e2a11))
+* **sdk:** script points run plugin code inside the game scripts' run ([#62](https://github.com/modpapi/scripthook-vi/issues/62)) ([c60c281](https://github.com/modpapi/scripthook-vi/commit/c60c281d86dc57b022ac1a7825872fa3613fc7c7))
+* **sdk:** ui_texture_add puts a plugin's picture into a texture dictionary of the game's ([#64](https://github.com/modpapi/scripthook-vi/issues/64)) ([b0de1c4](https://github.com/modpapi/scripthook-vi/commit/b0de1c4403622fc7c0ad767edffbe9bc0a715934))
+
 ## [0.7.0](https://github.com/modpapi/scripthook-vi/compare/v0.6.0...v0.7.0) (2026-12-14)
 
 
